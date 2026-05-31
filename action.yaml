@@ -3,4 +3,4 @@ action: done
 gpus: 0
 test: false
 milestone: secondary_claims
-notes: "Validation passes; even/odd trajectory split; 71 train metrics and 71 test metrics; ablation reference primary now uses scaled benchmark component gains while paper throughputs remain zero-weight context; no nulls."
+notes: "Made download.sh repo-relative, verified Qwen HF URLs, and tracked data/downloads/.gitkeep for fresh clones."
