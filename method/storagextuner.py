@@ -12,6 +12,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -183,7 +184,7 @@ class Extractor:
                 "valid, errors, and a short summary.\n"
                 f"Sample output:\n{raw_text[:4000]}"
             )
-            record = self.llm.generate_json("extractor_parser", prompt, max_new_tokens=180)
+            record = self.llm.generate_json("extractor_parser", prompt, max_new_tokens=120)
             if record.get("parsed"):
                 self.generated_parser_source = json.dumps(record["parsed"], sort_keys=True)
             self.generated = True
@@ -220,13 +221,18 @@ class Reflector:
         self.stm: list[Insight] = []
         self.ltm: list[Insight] = []
         if static:
-            self.ltm.extend(
-                [
-                    Insight("larger cache sizes often help read-heavy storage workloads", "cache_size_pages", "up", 0.72, memory="ltm"),
-                    Insight("WAL journaling can improve mixed read/write throughput", "journal_mode", "up", 0.70, memory="ltm"),
-                    Insight("NORMAL synchronous mode often reduces write latency while retaining WAL durability", "synchronous", "up", 0.66, memory="ltm"),
-                ]
-            )
+            if "block_cache_mb" in profile.config_space:
+                self.ltm.append(Insight("larger block cache sizes often help read-heavy RocksDB workloads", "block_cache_mb", "up", 0.72, memory="ltm"))
+            if "max_background_jobs" in profile.config_space:
+                self.ltm.append(Insight("more background jobs can improve mixed RocksDB compaction throughput", "max_background_jobs", "up", 0.68, memory="ltm"))
+            if "write_buffer_size_mb" in profile.config_space:
+                self.ltm.append(Insight("larger write buffers can reduce write amplification in mixed storage workloads", "write_buffer_size_mb", "up", 0.64, memory="ltm"))
+            if "cache_size_pages" in profile.config_space:
+                self.ltm.append(Insight("larger cache sizes often help read-heavy storage workloads", "cache_size_pages", "up", 0.72, memory="ltm"))
+            if "journal_mode" in profile.config_space:
+                self.ltm.append(Insight("WAL journaling can improve mixed read/write throughput", "journal_mode", "up", 0.70, memory="ltm"))
+            if "synchronous" in profile.config_space:
+                self.ltm.append(Insight("NORMAL synchronous mode often reduces write latency while retaining WAL durability", "synchronous", "up", 0.66, memory="ltm"))
 
     def retrieve(self, workload: str) -> list[Insight]:
         words = set(workload.split("_") + [workload])
@@ -301,7 +307,7 @@ class Reflector:
             f"Config space:\n{json.dumps(self.profile.config_space, indent=2)}\n"
             f"Nodes:\n{json.dumps(compact_nodes, indent=2)}"
         )
-        record = self.llm.generate_json("reflector", prompt, max_new_tokens=240)
+        record = self.llm.generate_json("reflector", prompt, max_new_tokens=120)
         parsed = record.get("parsed") or {}
         for item in parsed.get("insights", [])[:4]:
             try:
@@ -362,6 +368,7 @@ class Searcher:
         self.resources = profile.resources_factory()
         self.invalid_proposals = 0
         self.repaired_proposals = 0
+        self.llm_repaired_candidates = 0
         self.llm_fallbacks = 0
         self.tokens = 0
 
@@ -372,7 +379,7 @@ class Searcher:
             self.tokens += token_estimate(prompt) + 220
         candidates = []
         preferred = [i.parameter for i in insights if i.confidence > 0.45]
-        knobs = preferred + ["cache_size_pages", "journal_mode", "synchronous", "mmap_size_mb", "wal_autocheckpoint", "temp_store", "page_size"]
+        knobs = preferred + [key for key in self.profile.config_space if key not in preferred]
         for i, proposed in enumerate(proposed_configs):
             if len(candidates) >= self.branch_factor:
                 break
@@ -409,21 +416,106 @@ class Searcher:
             "Prefer higher throughput while respecting memory and safety constraints.\n"
             f"Context:\n{prompt_payload}"
         )
-        record = self.llm.generate_json("searcher_propose", prompt, max_new_tokens=360)
+        record = self.llm.generate_json("searcher_propose", prompt, max_new_tokens=180)
         self.tokens += int(record.get("tokens", token_estimate(prompt)))
-        parsed = record.get("parsed") or {}
-        configs = []
-        for item in parsed.get("candidates", [])[: self.branch_factor]:
-            if isinstance(item, dict):
-                try:
-                    configs.append(self.profile.normalize_config(item))
-                except (TypeError, ValueError):
-                    self.invalid_proposals += 1
+        configs = self._configs_from_llm_record(record, prompt_payload)
         if not configs:
             self.llm_fallbacks += 1
+            retry_prompt = (
+                "The prior answer was not usable. Return JSON only with one key, candidates. "
+                f"Give exactly {self.branch_factor} complete configs, each changing at least one value from node. "
+                "Use only scalar values copied from config_space.\n"
+                f"{prompt_payload}"
+            )
+            retry = self.llm.generate_json("searcher_propose_retry", retry_prompt, max_new_tokens=140)
+            self.tokens += int(retry.get("tokens", token_estimate(retry_prompt)))
+            configs = self._configs_from_llm_record(retry, prompt_payload)
             if self.strict_llm:
-                raise RuntimeError("strict LLM mode did not produce any valid candidate configurations")
+                if not configs:
+                    raise RuntimeError("strict LLM mode did not produce any valid candidate configurations")
         return configs
+
+    def _configs_from_llm_record(self, record: dict, prompt_payload: str) -> list[dict]:
+        context = json.loads(prompt_payload)
+        current = self.profile.normalize_config(context["node"])
+        raw_items = self._candidate_dicts(record.get("parsed"))[: self.branch_factor]
+        configs: list[dict] = []
+        for item in raw_items:
+            normalized = self._normalize_llm_candidate(item, current)
+            if normalized is None:
+                self.invalid_proposals += 1
+                continue
+            if normalized == current:
+                self.invalid_proposals += 1
+                continue
+            configs.append(normalized)
+        if configs:
+            return configs
+        repaired = self._repair_candidate_from_llm(record.get("response", ""), record.get("parsed"), current)
+        if repaired is not None and repaired != current:
+            self.llm_repaired_candidates += 1
+            return [repaired]
+        return []
+
+    def _candidate_dicts(self, parsed) -> list[dict]:
+        if not isinstance(parsed, dict):
+            return []
+        items: list[dict] = []
+        if isinstance(parsed.get("candidates"), list):
+            items.extend(item for item in parsed["candidates"] if isinstance(item, dict))
+        if any(key in parsed for key in self.profile.config_space):
+            items.append(parsed)
+        for value in parsed.values():
+            if isinstance(value, dict):
+                items.extend(self._candidate_dicts(value))
+            elif isinstance(value, list):
+                items.extend(item for item in value if isinstance(item, dict) and any(key in item for key in self.profile.config_space))
+        return items
+
+    def _normalize_llm_candidate(self, item: dict, current: dict) -> dict | None:
+        cleaned = {}
+        for key, values in self.profile.config_space.items():
+            value = item.get(key, current[key])
+            if isinstance(value, list):
+                return None
+            cleaned[key] = value
+        try:
+            return self.profile.normalize_config(cleaned)
+        except (TypeError, ValueError):
+            return None
+
+    def _repair_candidate_from_llm(self, text: str, parsed, current: dict) -> dict | None:
+        repaired = dict(current)
+        changed = False
+        for key, values in self.profile.config_space.items():
+            pattern = rf'"{re.escape(key)}"\s*:\s*("([^"]+)"|-?\d+(?:\.\d+)?)'
+            match = re.search(pattern, text)
+            if not match:
+                continue
+            raw_value = match.group(2) if match.group(2) is not None else match.group(1)
+            value = raw_value if isinstance(values[0], str) else int(float(raw_value))
+            if value in values:
+                repaired[key] = value
+                changed = changed or value != current[key]
+        if not changed and isinstance(parsed, dict):
+            for key, values in self.profile.config_space.items():
+                llm_values = parsed.get(key)
+                if not isinstance(llm_values, list):
+                    continue
+                for value in llm_values:
+                    if value in values and value != current[key]:
+                        repaired[key] = value
+                        changed = True
+                        break
+                if changed:
+                    break
+        if not changed:
+            return None
+        try:
+            return self.profile.normalize_config(repaired)
+        except (TypeError, ValueError):
+            self.invalid_proposals += 1
+            return None
 
     def _llm_select(self, valid: list[Node]) -> Node | None:
         assert self.llm is not None
@@ -437,7 +529,7 @@ class Searcher:
             "Return JSON only as {\"selected_index\": integer, \"rationale\": string}.\n"
             f"Options:\n{json.dumps(options, indent=2)}"
         )
-        record = self.llm.generate_json("searcher_select", prompt, max_new_tokens=120)
+        record = self.llm.generate_json("searcher_select", prompt, max_new_tokens=80)
         self.tokens += int(record.get("tokens", token_estimate(prompt)))
         parsed = record.get("parsed") or {}
         try:
@@ -588,6 +680,7 @@ def run_tuner(engine: str, mode: str, workload: str, rounds: int, output_dir: Pa
         "invalid_attempts": executed_invalid,
         "invalid_proposals": searcher.invalid_proposals,
         "repaired_proposals": searcher.repaired_proposals,
+        "llm_repaired_candidates": searcher.llm_repaired_candidates,
         "llm_backend": llm_backend,
         "llm_model_dir": str(llm_model_dir) if llm is not None else None,
         "llm_successes": llm.successes if llm is not None else 0,

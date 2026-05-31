@@ -20,5 +20,10 @@
 - Added a scaled RocksDB benchmark path using real RocksDB operations and switched submitted reproduction scripts to target RocksDB MixGraph-style and read-heavy workloads.
 - Strengthened evaluation to recompute metrics from raw artifacts and fail when required RocksDB workloads or methods are missing.
 
+### [2026-05-31 08:31] - method_runs
+- Reviewed failed RocksDB local-LLM job `d94ceb86-1b3`; RocksDB default execution worked, but Qwen emitted malformed proposal JSON and strict Searcher mode aborted before writing method results.
+- Added response-grounded LLM proposal repair, a compact retry prompt, RocksDB-specific static insights, and profile-driven fallback knob ordering.
+- Resubmitting a one-workload RocksDB MixGraph validation job before widening back to both scored workloads.
+
 ## Stop Justification
-- Not stopped. The current submission is validating the local LLM-backed StorageXTuner path on real RocksDB artifacts.
+- Not stopped. The current submission is validating the fixed local LLM-backed StorageXTuner path on real RocksDB artifacts.

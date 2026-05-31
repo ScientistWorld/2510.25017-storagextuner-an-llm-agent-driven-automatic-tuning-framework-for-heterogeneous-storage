@@ -14,15 +14,18 @@
 - Continuation audit found that the last generated artifacts were still from the heuristic SQLite path and that `storagextuner` lost to `llm_default` on the read-heavy scored workload.
 - The workspace now includes `data/rocksdb_benchmark.py`, a paper-relevant RocksDB workload harness, and `scripts/reproduce.sh` has been switched to RocksDB MixGraph-style and read-heavy runs.
 - The evaluator now recomputes MPG, token efficiency, and token-weighted error rate from raw artifact fields and fails on missing required RocksDB workloads/methods in strict mode.
+- Failed job `d94ceb86-1b3` confirmed the RocksDB baseline path executes on compute, then exposed brittle local-LLM proposal parsing. The Searcher now retries malformed proposal JSON and repairs candidates only from values present in the LLM response.
+- Static insights and fallback knob ordering are now benchmark-profile driven, so the RocksDB run no longer uses SQLite-only knob names during Searcher expansion.
 
 ## Results
 
 - Previous SQLite/heuristic results are retained only as historical notes and are no longer claimed as the active reproduction evidence.
-- No RocksDB local-LLM scores have been validated yet. The next submitted job is expected to write fresh `scoring/scores.json` entries for `rocksdb_mixgraph_claim` and `rocksdb_readrandom_claim`.
+- No RocksDB local-LLM scores have been validated yet. The next submitted job is a one-workload RocksDB MixGraph validation run expected to write fresh partial `scoring/scores.json` entries for `rocksdb_mixgraph_claim`.
 
 ## Remaining
 
-- Run and validate the RocksDB local-LLM reproduction job.
+- Run and validate the fixed RocksDB local-LLM MixGraph job.
+- If the MixGraph job supports the core claim, widen `scripts/run.sh` back to the full two-workload `scripts/reproduce.sh` path for `core_claim_plus`.
 - Restore `core_claim` only if StorageXTuner beats default and one-shot LLM tuning on the RocksDB MixGraph-style workload while maintaining low invalid-attempt rate.
 - Restore `core_claim_plus` only if the same holds on the read-heavy RocksDB workload.
 - Higher milestones require real ablations or additional paper systems/workloads beyond the two RocksDB scaled workloads.
@@ -34,6 +37,7 @@
 - The default submitted path now uses an open-weight local instruction model instead of paid OpenAI APIs. The deterministic heuristic path remains only as a checker/fallback mechanism.
 - The current `scoring/scores.json` is stale SQLite output and should not be committed as final evidence; the next job must regenerate it from RocksDB artifacts.
 - Scheduler log paths in the first job notification were not mounted at the advertised absolute path, but the workspace contains job logs under `jobs/` and the generated artifacts/scores are present.
+- Local Qwen sometimes emits valid-looking but schema-invalid proposal JSON. The repair path is intentionally bounded to values actually present in the LLM response, and strict mode still fails if no response-grounded candidate can be recovered.
 
 ## Deviations from Paper
 

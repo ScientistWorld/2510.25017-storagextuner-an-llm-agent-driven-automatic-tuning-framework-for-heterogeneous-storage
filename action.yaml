@@ -5,4 +5,4 @@ action: submit
 gpus: 0
 test: false
 milestone: method_runs
-notes: "Run the offline local-LLM StorageXTuner reproduction on the two scored RocksDB workloads and evaluate recomputed metrics from generated artifacts."
+notes: "Validate the fixed local-LLM StorageXTuner proposal path on the RocksDB MixGraph workload and write partial recomputed scores."
