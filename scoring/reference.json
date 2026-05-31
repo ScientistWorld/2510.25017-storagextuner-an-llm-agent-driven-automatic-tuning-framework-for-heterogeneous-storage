@@ -2,12 +2,12 @@
   "experiments": {
     "standardized_metrics": {
       "description": "Paper Table 3 standardized metrics for LLM-driven storage tuning.",
-      "weight": 0.45,
+      "weight": 0.0,
       "primary_metric": "max_performance_gain",
       "metrics": {
-        "max_performance_gain": {"higher_is_better": true, "coefficient": 1.0},
-        "token_efficiency": {"higher_is_better": true, "coefficient": 0.4},
-        "token_weighted_error_rate": {"higher_is_better": false, "coefficient": -0.5}
+        "max_performance_gain": {"higher_is_better": true, "coefficient": 1.0, "description": "Best observed throughput gain over the default configuration."},
+        "token_efficiency": {"higher_is_better": true, "coefficient": 0.4, "description": "Performance gain per thousand LLM tokens, rewarding efficient tuning."},
+        "token_weighted_error_rate": {"higher_is_better": false, "coefficient": -0.5, "description": "Invalid or unusable configuration attempts per thousand LLM tokens."}
       },
       "results": {
         "storagextuner": {
@@ -32,11 +32,14 @@
     },
     "ablation_mixgraph": {
       "description": "Paper Figure 10 ablation on RocksDB MixGraph, measuring performance and invalid configuration ratio as context and safeguards are added.",
-      "weight": 0.35,
+      "weight": 0.30,
       "primary_metric": "throughput_ops_per_s",
       "metrics": {
-        "throughput_ops_per_s": {"higher_is_better": true, "coefficient": 1.0},
-        "error_ratio": {"higher_is_better": false, "coefficient": -0.6}
+        "throughput_ops_per_s": {"higher_is_better": true, "coefficient": 1.0, "description": "Best selected RocksDB throughput in operations per second."},
+        "mean_valid_throughput_ops_per_s": {"higher_is_better": true, "coefficient": 0.45, "description": "Mean throughput across valid selected candidates, catching one-off lucky proposals."},
+        "p99_latency_us": {"higher_is_better": false, "coefficient": -0.25, "description": "Tail latency of the selected best-throughput candidate."},
+        "memory_used_mb": {"higher_is_better": false, "coefficient": -0.15, "description": "Memory footprint of the selected best-throughput candidate."},
+        "error_ratio": {"higher_is_better": false, "coefficient": -0.6, "description": "Share of selected or proposed configurations that were invalid."}
       },
       "results": {
         "llm_no_info": {"type": "baseline", "throughput_ops_per_s": 65908, "error_ratio": 0.56},
@@ -50,12 +53,15 @@
     },
     "rocksdb_mixgraph_claim": {
       "description": "Scaled RocksDB reproduction of the paper's central claim on the packaged MixGraph-style workload.",
-      "weight": 0.10,
+      "weight": 0.35,
       "primary_metric": "max_performance_gain",
       "metrics": {
-        "max_performance_gain": {"higher_is_better": true, "coefficient": 1.0},
-        "token_efficiency": {"higher_is_better": true, "coefficient": 0.4},
-        "token_weighted_error_rate": {"higher_is_better": false, "coefficient": -0.5}
+        "max_performance_gain": {"higher_is_better": true, "coefficient": 1.0, "description": "Best selected throughput gain over the default configuration."},
+        "mean_valid_performance_gain": {"higher_is_better": true, "coefficient": 0.55, "description": "Mean throughput gain across valid selected candidates, rewarding consistently good proposals."},
+        "p99_latency_gain": {"higher_is_better": true, "coefficient": 0.35, "description": "Default p99 latency divided by selected-candidate p99 latency."},
+        "memory_over_default": {"higher_is_better": false, "coefficient": -0.25, "description": "Selected-candidate memory use divided by default memory use."},
+        "token_efficiency": {"higher_is_better": true, "coefficient": 0.4, "description": "Performance gain per thousand LLM tokens, rewarding efficient tuning."},
+        "token_weighted_error_rate": {"higher_is_better": false, "coefficient": -0.5, "description": "Invalid or unusable configuration attempts per thousand LLM tokens."}
       },
       "results": {
         "default_config": {
@@ -80,12 +86,15 @@
     },
     "rocksdb_readrandom_claim": {
       "description": "Scaled RocksDB reproduction on the packaged read-heavy workload.",
-      "weight": 0.10,
+      "weight": 0.35,
       "primary_metric": "max_performance_gain",
       "metrics": {
-        "max_performance_gain": {"higher_is_better": true, "coefficient": 1.0},
-        "token_efficiency": {"higher_is_better": true, "coefficient": 0.4},
-        "token_weighted_error_rate": {"higher_is_better": false, "coefficient": -0.5}
+        "max_performance_gain": {"higher_is_better": true, "coefficient": 1.0, "description": "Best selected throughput gain over the default configuration."},
+        "mean_valid_performance_gain": {"higher_is_better": true, "coefficient": 0.55, "description": "Mean throughput gain across valid selected candidates, rewarding consistently good proposals."},
+        "p99_latency_gain": {"higher_is_better": true, "coefficient": 0.35, "description": "Default p99 latency divided by selected-candidate p99 latency."},
+        "memory_over_default": {"higher_is_better": false, "coefficient": -0.25, "description": "Selected-candidate memory use divided by default memory use."},
+        "token_efficiency": {"higher_is_better": true, "coefficient": 0.4, "description": "Performance gain per thousand LLM tokens, rewarding efficient tuning."},
+        "token_weighted_error_rate": {"higher_is_better": false, "coefficient": -0.5, "description": "Invalid or unusable configuration attempts per thousand LLM tokens."}
       },
       "results": {
         "default_config": {

@@ -28,6 +28,9 @@ TARGETS = {
     ("rocksdb", "readrandom"): "rocksdb_readrandom_claim",
 }
 
+REQUIRED_TARGET_MODES = tuple(MODE_TO_METHOD)
+ABLATION_MODES = set(ABLATION_MODE_TO_METHOD)
+
 
 def load_result(path: Path) -> dict | None:
     if not path.exists():
@@ -48,6 +51,19 @@ def load_expected_methods(path: Path) -> dict[str, set[str]]:
         if isinstance(results, dict):
             expected[exp_name] = {name for name in results if not name.startswith("_")}
     return expected
+
+
+def target_method_name(mode: str) -> str:
+    return MODE_TO_METHOD.get(mode, mode)
+
+
+def ablation_method_name(mode: str) -> str:
+    return ABLATION_MODE_TO_METHOD.get(mode, mode)
+
+
+def target_modes(target_results: dict[str, dict]) -> list[str]:
+    extras = sorted(mode for mode in target_results if mode not in MODE_TO_METHOD and mode not in ABLATION_MODES)
+    return list(REQUIRED_TARGET_MODES) + extras
 
 
 def workload_name(result: dict, fallback: str) -> str:
@@ -98,6 +114,14 @@ def throughput(digest: dict) -> float:
     return float(digest.get("throughput_ops_per_s", 0.0))
 
 
+def p99_latency(digest: dict) -> float:
+    return float(digest.get("p99_latency_us", 0.0))
+
+
+def memory_used(digest: dict) -> float:
+    return float(digest.get("memory_used_mb", 0.0))
+
+
 def best_digest(candidates: list[tuple[int, dict]]) -> dict:
     if not candidates:
         return {}
@@ -108,15 +132,30 @@ def invalid_count(candidates: list[tuple[int, dict]]) -> float:
     return float(sum(1 for _idx, digest in candidates if digest and not digest.get("valid", False)))
 
 
+def valid_digests(candidates: list[tuple[int, dict]]) -> list[dict]:
+    return [digest for _idx, digest in candidates if digest and digest.get("valid", False)]
+
+
+def mean_valid_gain(candidates: list[tuple[int, dict]], default_tp: float) -> float:
+    valid = valid_digests(candidates)
+    if not valid or default_tp <= 0:
+        return 0.0
+    return sum(throughput(digest) / default_tp for digest in valid) / len(valid)
+
+
 def summarize_method(result: dict, canonical_default_tp: float | None = None) -> dict:
     default = result.get("default_digest") or {}
     internal_default_tp = throughput(default)
     default_tp = canonical_default_tp if canonical_default_tp and canonical_default_tp > 0 else internal_default_tp
+    default_p99 = p99_latency(default)
+    default_memory = memory_used(default)
     candidates, real_trajectory = trajectory_candidates(result)
     selected = select_test(candidates)
     best = best_digest(selected)
     best_tp = throughput(best)
     gain = best_tp / default_tp if default_tp > 0 else 0.0
+    best_p99 = p99_latency(best)
+    best_memory = memory_used(best)
 
     tokens = int(result.get("tokens", 0))
     token_units = max(1.0, tokens / 1000.0)
@@ -127,6 +166,9 @@ def summarize_method(result: dict, canonical_default_tp: float | None = None) ->
 
     return {
         "max_performance_gain": round(gain, 4),
+        "mean_valid_performance_gain": round(mean_valid_gain(selected, default_tp), 4),
+        "p99_latency_gain": round(default_p99 / best_p99, 4) if default_p99 > 0 and best_p99 > 0 else 0.0,
+        "memory_over_default": round(best_memory / default_memory, 4) if default_memory > 0 and best_memory > 0 else 0.0,
         "token_efficiency": round((gain - 1.0) / token_units, 6) if tokens > 0 else 0.0,
         "token_weighted_error_rate": round(invalid_attempts / token_units, 6) if tokens > 0 else 0.0,
     }
@@ -146,6 +188,12 @@ def summarize_ablation(result: dict) -> dict:
 
     return {
         "throughput_ops_per_s": round(throughput(best), 3),
+        "mean_valid_throughput_ops_per_s": round(
+            sum(throughput(digest) for digest in valid_digests(selected)) / len(valid_digests(selected)),
+            3,
+        ) if valid_digests(selected) else 0.0,
+        "p99_latency_us": round(p99_latency(best), 3),
+        "memory_used_mb": round(memory_used(best), 3),
         "error_ratio": round(invalid_attempts / attempted, 6),
     }
 
@@ -186,12 +234,13 @@ def main() -> None:
         canonical_default_tp = None
         if default_result:
             canonical_default_tp = throughput(default_result.get("best_digest") or {})
-        for mode, name in MODE_TO_METHOD.items():
+        for mode in target_modes(target_results):
+            name = target_method_name(mode)
             result = target_results.get(mode)
             if result:
                 if maybe_keep(exp_name, name, expected):
                     scores[exp_name]["results"][name] = summarize_method(result, canonical_default_tp)
-            elif not args.allow_partial:
+            elif mode in REQUIRED_TARGET_MODES and not args.allow_partial:
                 missing_targets.append(f"{target[0]}/{target[1]}:{mode}")
 
     mixgraph_results = by_target.get(("rocksdb", "mixgraph"), {})
@@ -199,8 +248,9 @@ def main() -> None:
     for mode, name in ABLATION_MODE_TO_METHOD.items():
         result = mixgraph_results.get(mode)
         if result:
-            if maybe_keep("ablation_mixgraph", name, expected):
-                ablation_scores[name] = summarize_ablation(result)
+            method_name = ablation_method_name(mode)
+            if maybe_keep("ablation_mixgraph", method_name, expected):
+                ablation_scores[method_name] = summarize_ablation(result)
         elif not args.allow_partial:
             missing_targets.append(f"rocksdb/mixgraph:{mode}")
     if ablation_scores:
