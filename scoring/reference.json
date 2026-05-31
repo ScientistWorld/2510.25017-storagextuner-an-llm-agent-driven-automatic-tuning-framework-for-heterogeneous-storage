@@ -31,14 +31,15 @@
       }
     },
     "ablation_mixgraph": {
-      "description": "Paper Figure 10 ablation on RocksDB MixGraph, measuring performance and invalid configuration ratio as context and safeguards are added.",
+      "description": "Paper Figure 10 ablation on RocksDB MixGraph, measuring normalized performance and invalid configuration ratio as context and safeguards are added.",
       "weight": 0.29,
       "primary_metric": "throughput_ops_per_s",
       "metrics": {
-        "throughput_ops_per_s": {"higher_is_better": true, "coefficient": 1.0, "description": "Best selected RocksDB throughput in operations per second."},
-        "mean_valid_throughput_ops_per_s": {"higher_is_better": true, "coefficient": 0.45, "description": "Mean throughput across valid selected candidates, catching one-off lucky proposals."},
-        "p99_latency_us": {"higher_is_better": false, "coefficient": -0.25, "description": "Tail latency of the selected best-throughput candidate."},
-        "memory_used_mb": {"higher_is_better": false, "coefficient": -0.15, "description": "Memory footprint of the selected best-throughput candidate."},
+        "throughput_ops_per_s": {"higher_is_better": true, "coefficient": 0.0, "description": "Paper-reported absolute throughput retained as context only; train/test scoring uses hardware-normalized ratios."},
+        "max_performance_gain": {"higher_is_better": true, "coefficient": 1.0, "description": "Best selected throughput divided by the same artifact's default throughput."},
+        "mean_valid_performance_gain": {"higher_is_better": true, "coefficient": 0.45, "description": "Mean throughput gain across valid selected candidates, catching one-off lucky proposals."},
+        "p99_latency_gain": {"higher_is_better": true, "coefficient": 0.25, "description": "Default p99 latency divided by selected-candidate p99 latency."},
+        "memory_over_default": {"higher_is_better": false, "coefficient": -0.15, "description": "Selected-candidate memory use divided by default memory use."},
         "error_ratio": {"higher_is_better": false, "coefficient": -0.6, "description": "Share of selected or proposed configurations that were invalid."}
       },
       "results": {

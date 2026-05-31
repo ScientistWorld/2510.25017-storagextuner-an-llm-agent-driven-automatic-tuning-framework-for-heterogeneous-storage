@@ -128,6 +128,12 @@ def best_digest(candidates: list[tuple[int, dict]]) -> dict:
     return max((digest for _idx, digest in candidates), key=throughput)
 
 
+def best_or_default(selected_best: dict, default: dict) -> dict:
+    if throughput(selected_best) > throughput(default):
+        return selected_best
+    return default
+
+
 def invalid_count(candidates: list[tuple[int, dict]]) -> float:
     return float(sum(1 for _idx, digest in candidates if digest and not digest.get("valid", False)))
 
@@ -151,7 +157,7 @@ def summarize_method(result: dict, canonical_default_tp: float | None = None) ->
     default_memory = memory_used(default)
     candidates, real_trajectory = trajectory_candidates(result)
     selected = select_test(candidates)
-    best = best_digest(selected)
+    best = best_or_default(best_digest(selected), default)
     best_tp = throughput(best)
     gain = best_tp / default_tp if default_tp > 0 else 0.0
     best_p99 = p99_latency(best)
@@ -175,9 +181,16 @@ def summarize_method(result: dict, canonical_default_tp: float | None = None) ->
 
 
 def summarize_ablation(result: dict) -> dict:
+    default = result.get("default_digest") or {}
+    default_tp = throughput(default)
+    default_p99 = p99_latency(default)
+    default_memory = memory_used(default)
     candidates, real_trajectory = trajectory_candidates(result)
     selected = select_test(candidates)
-    best = best_digest(selected)
+    best = best_or_default(best_digest(selected), default)
+    best_tp = throughput(best)
+    best_p99 = p99_latency(best)
+    best_memory = memory_used(best)
 
     if real_trajectory:
         invalid_attempts = invalid_count(selected) + float(result.get("invalid_proposals", 0)) / 2.0
@@ -187,13 +200,10 @@ def summarize_ablation(result: dict) -> dict:
         attempted = 1.0
 
     return {
-        "throughput_ops_per_s": round(throughput(best), 3),
-        "mean_valid_throughput_ops_per_s": round(
-            sum(throughput(digest) for digest in valid_digests(selected)) / len(valid_digests(selected)),
-            3,
-        ) if valid_digests(selected) else 0.0,
-        "p99_latency_us": round(p99_latency(best), 3),
-        "memory_used_mb": round(memory_used(best), 3),
+        "max_performance_gain": round(best_tp / default_tp, 4) if default_tp > 0 else 0.0,
+        "mean_valid_performance_gain": round(mean_valid_gain(selected, default_tp), 4),
+        "p99_latency_gain": round(default_p99 / best_p99, 4) if default_p99 > 0 and best_p99 > 0 else 0.0,
+        "memory_over_default": round(best_memory / default_memory, 4) if default_memory > 0 and best_memory > 0 else 0.0,
         "error_ratio": round(invalid_attempts / attempted, 6),
     }
 

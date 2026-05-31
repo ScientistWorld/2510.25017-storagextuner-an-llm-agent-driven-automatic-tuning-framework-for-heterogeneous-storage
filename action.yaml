@@ -3,4 +3,4 @@ action: submit
 gpus: 0
 test: false
 milestone: secondary_claims
-notes: "CPU post-hoc run of scripts/evaluate_train.sh and scripts/evaluate_test.sh against /home/user/artifacts to populate scores_{train,test}.json."
+notes: "Rerun CPU post-hoc train/test scoring after replacing ablation absolute throughput metrics with normalized gain/latency/memory ratios."
