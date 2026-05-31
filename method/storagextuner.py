@@ -227,6 +227,8 @@ class Reflector:
                 self.ltm.append(Insight("more background jobs can improve mixed RocksDB compaction throughput", "max_background_jobs", "up", 0.68, memory="ltm"))
             if "write_buffer_size_mb" in profile.config_space:
                 self.ltm.append(Insight("larger write buffers can reduce write amplification in mixed storage workloads", "write_buffer_size_mb", "up", 0.64, memory="ltm"))
+            if "bytes_per_sync_kb" in profile.config_space:
+                self.ltm.append(Insight("moderate bytes_per_sync settings can smooth RocksDB write stalls without changing semantics", "bytes_per_sync_kb", "up", 0.63, memory="ltm"))
             if "cache_size_pages" in profile.config_space:
                 self.ltm.append(Insight("larger cache sizes often help read-heavy storage workloads", "cache_size_pages", "up", 0.72, memory="ltm"))
             if "journal_mode" in profile.config_space:
@@ -379,17 +381,34 @@ class Searcher:
         if self.llm is None:
             self.tokens += token_estimate(prompt) + 220
         candidates = []
-        preferred = [i.parameter for i in insights if i.confidence > 0.45]
-        knobs = preferred + [key for key in self.profile.config_space if key not in preferred]
-        for i, proposed in enumerate(proposed_configs):
+        seen = {json.dumps(self.profile.normalize_config(current.config), sort_keys=True)}
+
+        def add_candidate(config: dict) -> None:
             if len(candidates) >= self.branch_factor:
-                break
-            candidates.append(self._candidate_node(current, proposed, len(candidates)))
+                return
+            node = self._candidate_node(current, config, len(candidates))
+            key = json.dumps(node.config, sort_keys=True)
+            if key in seen:
+                return
+            seen.add(key)
+            candidates.append(node)
+
+        preferred = list(dict.fromkeys(i.parameter for i in insights if i.confidence > 0.45 and i.parameter in self.profile.config_space))
+        knobs = preferred + [key for key in self.profile.config_space if key not in preferred]
+        for proposed in proposed_configs:
+            add_candidate(proposed)
+        for proposed in proposed_configs:
+            for i, insight in enumerate(insights):
+                if len(candidates) >= self.branch_factor:
+                    break
+                if insight.confidence <= 0.45 or insight.parameter not in self.profile.config_space:
+                    continue
+                add_candidate(self._edit(proposed, insight.parameter, insights, i))
         for i, knob in enumerate(knobs):
             if len(candidates) >= self.branch_factor:
                 break
             cand = self._edit(current.config, knob, insights, i)
-            candidates.append(self._candidate_node(current, cand, len(candidates)))
+            add_candidate(cand)
         return candidates
 
     def select(self, nodes: list[Node]) -> Node:
@@ -399,6 +418,10 @@ class Searcher:
         if self.llm is not None and self.use_tree:
             selected = self._llm_select(valid)
             if selected is not None:
+                metric_best = sorted(valid, key=lambda n: (n.digest["throughput_ops_per_s"], -n.digest["p99_latency_us"]), reverse=True)[0]
+                if selected.digest["throughput_ops_per_s"] < metric_best.digest["throughput_ops_per_s"] * 0.98:
+                    self.llm_fallbacks += 1
+                    return metric_best
                 return selected
         else:
             self.tokens += token_estimate(json.dumps([{"config": n.config, "digest": n.digest} for n in nodes])) + 140
@@ -616,7 +639,7 @@ def mode_settings(mode: str) -> dict:
         "tree_search": dict(branch=3, tree=True, static=False, dynamic=False, validation=True, top_k=0),
         "static_insights": dict(branch=3, tree=True, static=True, dynamic=False, validation=True, top_k=3),
         "dynamic_insights": dict(branch=3, tree=True, static=True, dynamic=True, validation=False, top_k=8),
-        "full": dict(branch=3, tree=True, static=True, dynamic=True, validation=True, top_k=8),
+        "full": dict(branch=5, tree=True, static=True, dynamic=True, validation=True, top_k=8),
         "llm_default": dict(branch=1, tree=False, static=True, dynamic=False, validation=False, top_k=1),
     }
     return settings[mode]

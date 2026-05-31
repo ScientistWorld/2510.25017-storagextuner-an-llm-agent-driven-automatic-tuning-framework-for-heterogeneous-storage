@@ -20,15 +20,18 @@
 - Searcher artifacts now include `llm_candidate_configs` and `llm_repaired_candidates`, making it visible whether a run used recovered LLM candidates or profile-driven branch completion.
 - Job `2a74033b-d58` completed the MixGraph RocksDB validation path. Recomputed scores now show full StorageXTuner improving over both the standalone default and one-shot local-LLM baseline with no invalid executions.
 - The evaluator now normalizes each method's best observed throughput to the standalone `default_config` artifact for that workload, rather than to a noisy root re-measurement inside each tuning run.
+- Job `ad9878f9-9f9` successfully ran the read-heavy RocksDB extension, but a strict re-evaluation of the current artifacts shows the full tuner still slightly behind the one-shot local-LLM baseline on `readrandom`.
+- The StorageXTuner Searcher has been strengthened without changing the paper's loop: it now avoids duplicate child configurations, composes LLM-proposed candidates with retrieved tuning insights, evaluates a wider full-mode branch, and falls back to the best measured child when LLM branch selection is plainly worse than the measured frontier.
 
 ## Results
 
 - Previous SQLite/heuristic results are retained only as historical notes and are no longer claimed as the active reproduction evidence.
 - RocksDB MixGraph local-LLM scores support `core_claim`: `storagextuner` MPG 1.0918, `llm_default` MPG 1.0522, `default_config` MPG 1.0, and token-weighted error rate 0.0 for all methods.
+- Current strict read-heavy scores are not yet enough for `core_claim_plus`: `storagextuner` MPG 1.2164 versus `llm_default` MPG 1.2373, with zero token-weighted error rate. The next submitted job reruns this setting after the Searcher fix.
 
 ## Remaining
 
-- Run and validate the read-heavy RocksDB workload to test whether the core claim generalizes beyond MixGraph.
+- Rerun and validate the read-heavy RocksDB workload after widening full-mode tree search.
 - Restore `core_claim_plus` only if StorageXTuner beats default and one-shot LLM tuning on the read-heavy RocksDB workload while maintaining low invalid-attempt rate.
 - Higher milestones require real ablations or additional paper systems/workloads beyond the two RocksDB scaled workloads.
 
@@ -37,7 +40,7 @@
 - The paper's GitHub URL is currently unavailable.
 - Paid OpenAI APIs are disallowed, so the default submitted path uses a local open-weight instruction model.
 - The default submitted path now uses an open-weight local instruction model instead of paid OpenAI APIs. The deterministic heuristic path remains only as a checker/fallback mechanism.
-- The current `scoring/scores.json` is stale SQLite output and should not be committed as final evidence; the next job must regenerate it from RocksDB artifacts.
+- The current `scoring/scores.json` contains RocksDB artifacts, but the read-heavy workload does not yet support `core_claim_plus`; the next job must regenerate it after the Searcher fix.
 - Scheduler log paths in the first job notification were not mounted at the advertised absolute path, but the workspace contains job logs under `jobs/` and the generated artifacts/scores are present.
 - Local Qwen sometimes emits valid-looking but schema-invalid proposal JSON. The repair path is intentionally bounded to values actually present in the LLM response, and strict mode still fails if no response-grounded candidate can be recovered.
 - Local Qwen also sometimes repeats the current node unchanged. Such calls are counted as invalid proposals/fallbacks, and the StorageXTuner branch is completed using the active profile's knob order rather than aborting the whole run.

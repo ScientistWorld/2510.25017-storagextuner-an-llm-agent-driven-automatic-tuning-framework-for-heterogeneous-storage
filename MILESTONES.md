@@ -35,5 +35,10 @@
 - Updated evaluation to normalize all methods to the standalone `default_config` artifact for the same workload, matching the paper-style comparison and removing root re-measurement noise.
 - Recomputed MixGraph scores: `storagextuner` MPG 1.0918, `llm_default` MPG 1.0522, default MPG 1.0, with zero token-weighted error rate.
 
+### [2026-05-31 09:05] - core_claim
+- Job `ad9878f9-9f9` completed the read-heavy RocksDB extension, but the strict artifact evaluation currently has `storagextuner` below the one-shot LLM baseline on `readrandom`.
+- Kept the milestone at `core_claim` and widened the real StorageXTuner Searcher path with duplicate avoidance, proposal-insight composition, and a measured-throughput guard for implausible LLM branch selection.
+- Resubmitting the read-heavy workload with four rounds to test whether the second setting now supports `core_claim_plus`.
+
 ## Stop Justification
 - Not stopped. The current submission is extending the validated RocksDB local-LLM path to the read-heavy workload.
