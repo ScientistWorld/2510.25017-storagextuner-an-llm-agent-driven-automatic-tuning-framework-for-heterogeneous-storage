@@ -1,14 +1,35 @@
 #!/bin/bash
 # Download all data and models needed for this environment.
 #
-# Estimated total download size: 0 GB
-# Estimated disk usage after extraction: 0 GB
+# Estimated total download size: 0.95 GB
+# Estimated disk usage after extraction: 0.95 GB
 #
-# This reproduction uses Python's built-in SQLite engine and deterministic
-# generated workloads, so no external datasets or model weights are required.
+# This reproduction uses generated SQLite workloads plus a local open-weight
+# instruction model for the LLM-agent roles. Compute nodes have no internet, so
+# run this script before submitting jobs on a fresh clone.
 
 set -euo pipefail
 
 cd /home/user
 mkdir -p data/downloads
-echo "No external downloads required."
+
+MODEL_DIR="data/downloads/Qwen2.5-0.5B-Instruct"
+BASE_URL="https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct/resolve/main"
+FILES=(
+  LICENSE
+  README.md
+  config.json
+  generation_config.json
+  merges.txt
+  model.safetensors
+  tokenizer.json
+  tokenizer_config.json
+  vocab.json
+)
+
+mkdir -p "$MODEL_DIR"
+for f in "${FILES[@]}"; do
+  if [ ! -s "$MODEL_DIR/$f" ]; then
+    curl -L --fail --retry 3 -o "$MODEL_DIR/$f" "$BASE_URL/$f"
+  fi
+done

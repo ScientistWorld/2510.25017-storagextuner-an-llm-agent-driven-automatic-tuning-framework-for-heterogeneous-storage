@@ -16,6 +16,8 @@
 - Stable-seed CPU jobs completed successfully. Full StorageXTuner improved over defaults on the two scored workloads and also produced exploratory write-heavy artifacts.
 - Post-job audit found TWER was counting repaired proposals rather than benchmark-invalid executed configurations. The method now reports repaired proposals separately and scores TWER from executed invalid node digests.
 - Corrected-metric `scores.json` validates with `python validate.py --compare`; the restored milestone is `core_claim_plus`.
+- A stricter reproduction audit found that the previous default path used deterministic rule-based Searcher/Reflector behavior. The method now includes a local offline LLM backend for Searcher proposal/selection and Reflector insight generation, using Qwen2.5-0.5B-Instruct from `data/downloads/`.
+- The local LLM-backed path has been queued for validation. Until that job returns, the active milestone is downshifted to `method_runs`.
 
 ## Results
 
@@ -38,10 +40,11 @@
 
 - The paper's GitHub URL is currently unavailable.
 - Paid OpenAI APIs and full RocksDB/CacheLib/MySQL setups are not suitable for this autonomous compute environment, so the first reproduction uses a local SQLite storage-engine benchmark.
+- The default submitted path now uses an open-weight local instruction model instead of paid OpenAI APIs. The deterministic heuristic path remains only as a checker/fallback mechanism.
 - Scheduler log paths in the first job notification were not mounted at the advertised absolute path, but the workspace contains job logs under `jobs/` and the generated artifacts/scores are present.
 
 ## Deviations from Paper
 
 - Storage system scale: the paper evaluates RocksDB, LevelDB, CacheLib, and MySQL InnoDB with large benchmarks. This reproduction uses SQLite because it is a real configurable storage engine available without external builds or downloads. The tuning procedure is preserved.
-- LLM backend: the paper uses GPT-4o by default and compares other LLMs. Paid APIs are disallowed, so this reproduction implements deterministic local reasoning stubs that preserve the agent roles, prompt/token accounting, tree search, insight memory, and validation feedback loop.
+- LLM backend: the paper uses GPT-4o by default and compares other LLMs. Paid APIs are disallowed, so this reproduction uses a local open-weight instruction model for the submitted Searcher and Reflector agent calls, with deterministic checker/fallback logic for invalid JSON or unsafe configurations.
 - Workload scale: the paper uses tens of millions of operations for key-value/cache workloads. This reproduction uses smaller deterministic SQLite workloads to fit CPU job limits while keeping real database execution.

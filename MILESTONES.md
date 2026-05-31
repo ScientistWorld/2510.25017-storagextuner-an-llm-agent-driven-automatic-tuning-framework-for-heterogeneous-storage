@@ -1,6 +1,6 @@
 # Reproduction Milestones
 
-**Current: core_claim_plus**
+**Current: method_runs**
 
 ## Progress Log
 
@@ -10,6 +10,10 @@
 - Verified an additional read-heavy SQLite workload also improves over default, supporting `core_claim_plus` on a second setting.
 - `python validate.py --compare` passes, including import-separation and evaluator-artifact checks.
 
+### [2026-05-31 07:50] - method_runs
+- Tightened the reproduction-integrity gap by adding an offline local LLM backend for Searcher proposal/selection and Reflector insight generation.
+- Downloaded Qwen2.5-0.5B-Instruct into `data/downloads/` and updated `scripts/download.sh` plus `environment/setup.sh` for reproducible rebuilds.
+- The local LLM path is queued for compute-node validation; higher milestones should only be restored after that job completes successfully.
+
 ## Stop Justification
-- Completed at milestone `core_claim_plus`.
-- Higher milestones require paper-scale RocksDB, LevelDB, CacheLib, and MySQL experiments that are outside this packaged scaled reproduction.
+- Not stopped. The current submission is validating the local LLM-backed StorageXTuner path.

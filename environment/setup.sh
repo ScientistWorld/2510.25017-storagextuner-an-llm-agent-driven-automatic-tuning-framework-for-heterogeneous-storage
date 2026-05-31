@@ -16,5 +16,10 @@
 
 set -e
 
-# No third-party Python packages are required. The reproduction uses only the
-# Python standard library plus the system SQLite module.
+# CPU PyTorch is enough for the packaged local LLM agent. The compute job has
+# no internet, so every runtime dependency must be installed here.
+uv pip install --system --index-url https://download.pytorch.org/whl/cpu "torch==2.5.1+cpu"
+uv pip install --system \
+    "transformers==4.46.3" \
+    "safetensors==0.4.5" \
+    "tokenizers==0.20.3"

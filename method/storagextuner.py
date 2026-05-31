@@ -11,6 +11,7 @@ import argparse
 import hashlib
 import json
 import math
+import os
 import shutil
 import subprocess
 import sys
@@ -25,6 +26,93 @@ from data.sqlite_benchmark import CONFIG_SPACE, DEFAULT_CONFIG, Resources, WORKL
 
 def token_estimate(text: str) -> int:
     return max(1, math.ceil(len(text.split()) * 1.35))
+
+
+def extract_json_object(text: str) -> dict | None:
+    decoder = json.JSONDecoder()
+    for start, char in enumerate(text):
+        if char != "{":
+            continue
+        try:
+            obj, _ = decoder.raw_decode(text[start:])
+        except json.JSONDecodeError:
+            continue
+        if isinstance(obj, dict):
+            return obj
+    return None
+
+
+class LocalLLMAgent:
+    """Offline LLM wrapper used by the StorageXTuner agents.
+
+    The paper uses GPT-4o by default and allows replacing the LLM backend. This
+    reproduction uses a downloaded open-weight instruction model and greedy
+    decoding so compute-node runs remain reproducible and internet-free.
+    """
+
+    def __init__(self, model_dir: Path, log_dir: Path):
+        self.model_dir = model_dir
+        self.log_dir = log_dir
+        self.log_dir.mkdir(parents=True, exist_ok=True)
+        self.call_index = 0
+        self.successes = 0
+        self.failures = 0
+        self._tokenizer = None
+        self._model = None
+        self._torch = None
+
+    def _load(self):
+        if self._model is not None:
+            return
+        import torch
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+
+        if not self.model_dir.exists():
+            raise FileNotFoundError(f"local LLM model directory is missing: {self.model_dir}")
+        self._torch = torch
+        self._tokenizer = AutoTokenizer.from_pretrained(self.model_dir, local_files_only=True)
+        self._model = AutoModelForCausalLM.from_pretrained(self.model_dir, local_files_only=True)
+        device = "cuda" if torch.cuda.is_available() else "cpu"
+        self._model.to(device)
+        self._model.eval()
+
+    def generate_json(self, role: str, prompt: str, max_new_tokens: int = 220) -> dict:
+        self._load()
+        assert self._tokenizer is not None and self._model is not None and self._torch is not None
+        messages = [
+            {"role": "system", "content": "You are a careful storage-system tuning agent. Output only valid JSON."},
+            {"role": "user", "content": prompt},
+        ]
+        if getattr(self._tokenizer, "chat_template", None):
+            rendered = self._tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
+        else:
+            rendered = f"System: {messages[0]['content']}\nUser: {prompt}\nAssistant:"
+        inputs = self._tokenizer(rendered, return_tensors="pt").to(self._model.device)
+        with self._torch.no_grad():
+            output = self._model.generate(
+                **inputs,
+                do_sample=False,
+                max_new_tokens=max_new_tokens,
+                pad_token_id=self._tokenizer.eos_token_id,
+            )
+        generated = output[0, inputs["input_ids"].shape[1] :]
+        text = self._tokenizer.decode(generated, skip_special_tokens=True)
+        parsed = extract_json_object(text)
+        tokens = int(inputs["input_ids"].shape[1] + generated.shape[0])
+        ok = parsed is not None
+        self.successes += int(ok)
+        self.failures += int(not ok)
+        self.call_index += 1
+        record = {
+            "role": role,
+            "prompt": prompt,
+            "response": text,
+            "parsed": parsed,
+            "tokens": tokens,
+            "success": ok,
+        }
+        (self.log_dir / f"{self.call_index:04d}_{role}.json").write_text(json.dumps(record, indent=2) + "\n")
+        return record
 
 
 @dataclass
@@ -107,8 +195,9 @@ class Extractor:
 
 
 class Reflector:
-    def __init__(self, top_k: int, static: bool = False):
+    def __init__(self, top_k: int, static: bool = False, llm: LocalLLMAgent | None = None):
         self.top_k = top_k
+        self.llm = llm
         self.stm: list[Insight] = []
         self.ltm: list[Insight] = []
         if static:
@@ -134,6 +223,7 @@ class Reflector:
         if len(valid_nodes) < 2:
             return
         parent_by_id = {n.node_id: n for n in valid_nodes}
+        self._generate_llm_insights(valid_nodes)
         for node in valid_nodes:
             if not node.parent_id or node.parent_id not in parent_by_id:
                 continue
@@ -171,6 +261,42 @@ class Reflector:
                 return
         self.stm.append(new)
 
+    def _generate_llm_insights(self, valid_nodes: list[Node]) -> None:
+        if self.llm is None:
+            return
+        compact_nodes = [
+            {
+                "node_id": n.node_id,
+                "parent_id": n.parent_id,
+                "config": n.config,
+                "throughput_ops_per_s": n.digest["throughput_ops_per_s"],
+                "p99_latency_us": n.digest["p99_latency_us"],
+            }
+            for n in valid_nodes[-8:]
+        ]
+        prompt = (
+            "Infer reusable tuning insights from these benchmarked storage configurations. "
+            "Return JSON with key 'insights', a list of objects with text, parameter, "
+            "direction ('up' or 'down'), and confidence between 0.4 and 0.9. "
+            "Use only parameters present in the configs.\n"
+            f"Nodes:\n{json.dumps(compact_nodes, indent=2)}"
+        )
+        record = self.llm.generate_json("reflector", prompt, max_new_tokens=240)
+        parsed = record.get("parsed") or {}
+        for item in parsed.get("insights", [])[:4]:
+            try:
+                parameter = str(item["parameter"])
+                if parameter not in CONFIG_SPACE:
+                    continue
+                direction = str(item.get("direction", "up")).lower()
+                if direction not in {"up", "down"}:
+                    continue
+                confidence = float(item.get("confidence", 0.55))
+                text = str(item.get("text") or f"{direction} {parameter} may improve throughput")
+            except (KeyError, TypeError, ValueError):
+                continue
+            self._merge_or_add(Insight(text, parameter, direction, min(0.9, max(0.4, confidence))))
+
     @staticmethod
     def _evidence_for(insight: Insight, nodes: list[Node]) -> int:
         by_parent = {n.node_id: n for n in nodes}
@@ -196,46 +322,113 @@ class Reflector:
 
 
 class Searcher:
-    def __init__(self, branch_factor: int, use_tree: bool, use_dynamic: bool, validation: bool):
+    def __init__(self, branch_factor: int, use_tree: bool, use_dynamic: bool, validation: bool, llm: LocalLLMAgent | None = None):
         self.branch_factor = branch_factor
         self.use_tree = use_tree
         self.use_dynamic = use_dynamic
         self.validation = validation
+        self.llm = llm
         self.resources = Resources()
         self.invalid_proposals = 0
         self.repaired_proposals = 0
+        self.llm_fallbacks = 0
         self.tokens = 0
 
     def propose(self, current: Node, insights: list[Insight], mode: str) -> list[Node]:
-        prompt = json.dumps({"node": current.config, "digest": current.digest, "insights": [i.text for i in insights], "mode": mode})
-        self.tokens += token_estimate(prompt) + 220
+        prompt = json.dumps({"node": current.config, "digest": current.digest, "insights": [i.text for i in insights], "mode": mode, "config_space": CONFIG_SPACE})
+        proposed_configs = self._llm_candidate_configs(prompt) if self.llm is not None else []
+        if self.llm is None:
+            self.tokens += token_estimate(prompt) + 220
         candidates = []
         preferred = [i.parameter for i in insights if i.confidence > 0.45]
         knobs = preferred + ["cache_size_pages", "journal_mode", "synchronous", "mmap_size_mb", "wal_autocheckpoint", "temp_store", "page_size"]
+        for i, proposed in enumerate(proposed_configs):
+            if len(candidates) >= self.branch_factor:
+                break
+            candidates.append(self._candidate_node(current, proposed, len(candidates)))
         for i, knob in enumerate(knobs):
             if len(candidates) >= self.branch_factor:
                 break
             cand = self._edit(current.config, knob, insights, i)
-            node = Node(self._node_id(cand, current.depth + 1, len(candidates)), current.node_id, cand, depth=current.depth + 1)
-            ok, _ = validate_config(cand, self.resources)
-            if self.validation and not ok:
-                self.invalid_proposals += 1
-                self.repaired_proposals += 1
-                repaired = self._repair(cand)
-                node = Node(self._node_id(repaired, current.depth + 1, len(candidates)), current.node_id, repaired, depth=current.depth + 1)
-            elif not ok:
-                self.invalid_proposals += 1
-            candidates.append(node)
+            candidates.append(self._candidate_node(current, cand, len(candidates)))
         return candidates
 
     def select(self, nodes: list[Node]) -> Node:
-        self.tokens += token_estimate(json.dumps([{"config": n.config, "digest": n.digest} for n in nodes])) + 140
         valid = [n for n in nodes if n.digest and n.digest["valid"]]
         if not valid:
             return nodes[0]
+        if self.llm is not None and self.use_tree:
+            selected = self._llm_select(valid)
+            if selected is not None:
+                return selected
+        else:
+            self.tokens += token_estimate(json.dumps([{"config": n.config, "digest": n.digest} for n in nodes])) + 140
         if self.use_tree:
             return sorted(valid, key=lambda n: (n.digest["throughput_ops_per_s"], -n.digest["p99_latency_us"]), reverse=True)[0]
         return valid[0]
+
+    def _llm_candidate_configs(self, prompt_payload: str) -> list[dict]:
+        assert self.llm is not None
+        prompt = (
+            "Propose child configurations for the next StorageXTuner tree-search expansion. "
+            f"Return JSON only as {{\"candidates\": [config, ...]}} with exactly {self.branch_factor} candidates. "
+            "Each config must include every key from the current config and values must come from config_space. "
+            "Prefer higher throughput while respecting memory and safety constraints.\n"
+            f"Context:\n{prompt_payload}"
+        )
+        record = self.llm.generate_json("searcher_propose", prompt, max_new_tokens=360)
+        self.tokens += int(record.get("tokens", token_estimate(prompt)))
+        parsed = record.get("parsed") or {}
+        configs = []
+        for item in parsed.get("candidates", [])[: self.branch_factor]:
+            if isinstance(item, dict):
+                try:
+                    configs.append(normalize_config(item))
+                except (TypeError, ValueError):
+                    self.invalid_proposals += 1
+        if not configs:
+            self.llm_fallbacks += 1
+        return configs
+
+    def _llm_select(self, valid: list[Node]) -> Node | None:
+        assert self.llm is not None
+        options = [
+            {"index": i, "node_id": n.node_id, "config": n.config, "digest": n.digest}
+            for i, n in enumerate(valid)
+        ]
+        prompt = (
+            "Select the most promising StorageXTuner child node to expand next. "
+            "Prioritize throughput, then lower p99 latency, and avoid invalid configs. "
+            "Return JSON only as {\"selected_index\": integer, \"rationale\": string}.\n"
+            f"Options:\n{json.dumps(options, indent=2)}"
+        )
+        record = self.llm.generate_json("searcher_select", prompt, max_new_tokens=120)
+        self.tokens += int(record.get("tokens", token_estimate(prompt)))
+        parsed = record.get("parsed") or {}
+        try:
+            idx = int(parsed["selected_index"])
+        except (KeyError, TypeError, ValueError):
+            self.llm_fallbacks += 1
+            return None
+        if 0 <= idx < len(valid):
+            return valid[idx]
+        self.llm_fallbacks += 1
+        return None
+
+    def _candidate_node(self, current: Node, config: dict, idx: int) -> Node:
+        try:
+            cand = normalize_config(config)
+        except (TypeError, ValueError):
+            self.invalid_proposals += 1
+            cand = normalize_config(current.config)
+        ok, _ = validate_config(cand, self.resources)
+        if self.validation and not ok:
+            self.invalid_proposals += 1
+            self.repaired_proposals += 1
+            cand = self._repair(cand)
+        elif not ok:
+            self.invalid_proposals += 1
+        return Node(self._node_id(cand, current.depth + 1, idx), current.node_id, cand, depth=current.depth + 1)
 
     def _edit(self, config: dict, knob: str, insights: list[Insight], offset: int) -> dict:
         c = normalize_config(config)
@@ -287,15 +480,16 @@ def mode_settings(mode: str) -> dict:
     return settings[mode]
 
 
-def run_tuner(mode: str, workload: str, rounds: int, output_dir: Path) -> dict:
+def run_tuner(mode: str, workload: str, rounds: int, output_dir: Path, llm_backend: str, llm_model_dir: Path, require_llm_success: bool) -> dict:
     if output_dir.exists():
         shutil.rmtree(output_dir)
     output_dir.mkdir(parents=True)
     settings = mode_settings(mode)
+    llm = LocalLLMAgent(llm_model_dir, output_dir / "llm_calls") if llm_backend == "local" else None
     executor = Executor(output_dir, workload)
     extractor = Extractor()
-    reflector = Reflector(top_k=settings["top_k"], static=settings["static"])
-    searcher = Searcher(settings["branch"], settings["tree"], settings["dynamic"], settings["validation"])
+    reflector = Reflector(top_k=settings["top_k"], static=settings["static"], llm=llm)
+    searcher = Searcher(settings["branch"], settings["tree"], settings["dynamic"], settings["validation"], llm=llm)
     root = Node("root", None, normalize_config(DEFAULT_CONFIG), depth=0)
     raw = executor.run(root)
     root.digest = extractor.parse(raw)
@@ -335,11 +529,18 @@ def run_tuner(mode: str, workload: str, rounds: int, output_dir: Path) -> dict:
         "invalid_attempts": executed_invalid,
         "invalid_proposals": searcher.invalid_proposals,
         "repaired_proposals": searcher.repaired_proposals,
+        "llm_backend": llm_backend,
+        "llm_model_dir": str(llm_model_dir) if llm is not None else None,
+        "llm_successes": llm.successes if llm is not None else 0,
+        "llm_failures": llm.failures if llm is not None else 0,
+        "llm_fallbacks": searcher.llm_fallbacks,
         "max_performance_gain": round(peak_tp / default_tp, 4),
         "token_efficiency": round(((peak_tp / default_tp) - 1.0) / max(1, searcher.tokens / 1000), 6),
         "token_weighted_error_rate": round(executed_invalid / max(1, searcher.tokens / 1000), 6),
         "insights": reflector.to_json(),
     }
+    if require_llm_success and llm is not None and llm.successes == 0:
+        raise RuntimeError("local LLM backend did not produce any parseable JSON responses")
     (output_dir / "result.json").write_text(json.dumps(result, indent=2) + "\n")
     return result
 
@@ -352,8 +553,11 @@ def main() -> None:
     parser.add_argument("--workload", choices=sorted(WORKLOADS), default="mixgraph")
     parser.add_argument("--rounds", type=int, default=6)
     parser.add_argument("--output-dir", type=Path, required=True)
+    parser.add_argument("--llm-backend", choices=["heuristic", "local"], default=os.environ.get("STORAGEXTUNER_LLM_BACKEND", "heuristic"))
+    parser.add_argument("--llm-model-dir", type=Path, default=Path(os.environ.get("STORAGEXTUNER_LLM_MODEL_DIR", "data/downloads/Qwen2.5-0.5B-Instruct")))
+    parser.add_argument("--allow-no-llm-json", action="store_true")
     args = parser.parse_args()
-    run_tuner(args.mode, args.workload, args.rounds, args.output_dir)
+    run_tuner(args.mode, args.workload, args.rounds, args.output_dir, args.llm_backend, args.llm_model_dir, not args.allow_no_llm_json)
 
 
 if __name__ == "__main__":
