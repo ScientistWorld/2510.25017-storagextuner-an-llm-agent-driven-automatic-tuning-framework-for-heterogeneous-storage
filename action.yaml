@@ -1,8 +1,8 @@
 # IMPORTANT: Once you set action to 'submit' or 'done', STOP immediately.
 # Do NOT sleep, poll, or wait for jobs. The system reads this file
 # only after your turn ends. Sleeping blocks the entire pipeline.
-action: done
+action: submit
 gpus: 0
-test: false
-milestone: core_claim_plus
-notes: "Packaged scaled StorageXTuner reproduction. Core claim is reproduced on MixGraph-style and read-heavy SQLite workloads with method-independent evaluation and zero invalid-configuration rate for the full method."
+test: true
+milestone: core_claim
+notes: "CPU audit job: rerun the scaled StorageXTuner reproduction after fixing deterministic workload seeding and adding a write-heavy SQLite workload to the scored suite."

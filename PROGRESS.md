@@ -5,12 +5,14 @@
 - Paper analysis, briefing documents, and reference metrics are in place.
 - A scaled implementation of the paper's actual agent loop runs on a real SQLite storage benchmark.
 - The evaluator is method-independent and reads artifacts from `artifacts/`.
+- Continuation audit confirmed `method/` contains the recognizable StorageXTuner computation: Executor, Extractor, tree-based Searcher, Reflector STM/LTM insight management, candidate validation, and token/error accounting.
 - `python validate.py --reference-only` passes.
 - Continuation audit found no completed `scoring/scores.json`; the evaluator now fails fast when artifacts are missing instead of writing empty scores.
 - The CPU reproduction job completed successfully and `python validate.py --compare` passes on generated scores.
 - The expanded reproduction job completed successfully with workload-scoped artifacts for MixGraph-style and read-heavy SQLite workloads.
 - After validation review, `scores.json` now reports only the two packaged SQLite reproduction experiments. Paper-scale standardized and RocksDB ablation entries remain in `reference.json` for context, but are not scored as reproduced SQLite results.
 - The highest honest milestone is `core_claim_plus`: the core claim holds on the MixGraph-style workload and an additional read-heavy workload.
+- Continuation audit found and fixed nondeterministic workload seeding from Python's randomized `hash()`; scores are being regenerated with a stable workload seed.
 
 ## Results
 
@@ -24,6 +26,7 @@
 - Higher milestones would require reproducing the paper's broader RocksDB, LevelDB, CacheLib, and MySQL experiments or a stronger ablation match where the full validated mode also has the best raw throughput.
 - The paper-scale standardized and ablation tables are documented but not claimed as reproduced scores in this packaged gym.
 - The scaled MixGraph ablation artifacts are retained under `artifacts/`, but they are not included in `scores.json` because dynamic insights achieved higher raw throughput than the fully validated mode in the final run.
+- Regenerate `scores.json` after the stable-seed fix and added write-heavy workload, then restore `core_claim_plus` if the results remain supportive.
 
 ## Issues
 

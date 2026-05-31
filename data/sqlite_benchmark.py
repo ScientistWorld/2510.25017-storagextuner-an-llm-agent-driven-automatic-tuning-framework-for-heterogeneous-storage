@@ -10,6 +10,7 @@ collect logs/metrics, and evaluate throughput, p99 latency, and invalid configs.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import random
 import shutil
@@ -107,6 +108,11 @@ def make_value(seed: int, size: int) -> bytes:
     return bytes(rng.randrange(32, 127) for _ in range(size))
 
 
+def stable_workload_seed(name: str) -> int:
+    digest = hashlib.sha256(name.encode("utf-8")).hexdigest()
+    return 20251025 + int(digest[:8], 16) % 1000
+
+
 def prepare_db(db_path: Path, config: dict, workload: Workload) -> sqlite3.Connection:
     if db_path.exists():
         db_path.unlink()
@@ -141,7 +147,7 @@ def benchmark(config: dict, workload: Workload, output_dir: Path) -> dict:
         shutil.rmtree(work_dir)
     work_dir.mkdir(parents=True)
     conn = prepare_db(work_dir / "bench.db", c, workload)
-    rng = random.Random(20251025 + hash(workload.name) % 1000)
+    rng = random.Random(stable_workload_seed(workload.name))
     latencies: list[float] = []
     inserted = workload.key_space
     start = time.perf_counter()

@@ -14,6 +14,7 @@ MODE_TO_METHOD = {
 WORKLOAD_TO_CORE_EXPERIMENT = {
     "mixgraph": "sqlite_core_claim",
     "readrandom": "sqlite_readrandom_claim",
+    "fillrandom": "sqlite_fillrandom_claim",
 }
 
 

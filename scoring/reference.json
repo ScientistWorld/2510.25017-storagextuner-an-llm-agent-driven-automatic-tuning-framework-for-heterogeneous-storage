@@ -2,7 +2,7 @@
   "experiments": {
     "standardized_metrics": {
       "description": "Paper Table 3 standardized metrics for LLM-driven storage tuning.",
-      "weight": 0.45,
+      "weight": 0.42,
       "primary_metric": "max_performance_gain",
       "metrics": {
         "max_performance_gain": {"higher_is_better": true, "coefficient": 1.0},
@@ -32,7 +32,7 @@
     },
     "ablation_mixgraph": {
       "description": "Paper Figure 10 ablation on RocksDB MixGraph, measuring performance and invalid configuration ratio as context and safeguards are added.",
-      "weight": 0.35,
+      "weight": 0.34,
       "primary_metric": "throughput_ops_per_s",
       "metrics": {
         "throughput_ops_per_s": {"higher_is_better": true, "coefficient": 1.0},
@@ -50,7 +50,7 @@
     },
     "sqlite_core_claim": {
       "description": "Scaled local storage-engine reproduction of the paper's central claim on the packaged MixGraph-style SQLite workload.",
-      "weight": 0.10,
+      "weight": 0.08,
       "primary_metric": "max_performance_gain",
       "metrics": {
         "max_performance_gain": {"higher_is_better": true, "coefficient": 1.0},
@@ -80,7 +80,7 @@
     },
     "sqlite_readrandom_claim": {
       "description": "Scaled local storage-engine reproduction on the packaged read-heavy SQLite workload.",
-      "weight": 0.10,
+      "weight": 0.08,
       "primary_metric": "max_performance_gain",
       "metrics": {
         "max_performance_gain": {"higher_is_better": true, "coefficient": 1.0},
@@ -104,6 +104,36 @@
           "type": "proposed",
           "max_performance_gain": 1.65,
           "token_efficiency": 0.18,
+          "token_weighted_error_rate": 0.0
+        }
+      }
+    },
+    "sqlite_fillrandom_claim": {
+      "description": "Scaled local storage-engine reproduction on the packaged write-heavy SQLite workload.",
+      "weight": 0.08,
+      "primary_metric": "max_performance_gain",
+      "metrics": {
+        "max_performance_gain": {"higher_is_better": true, "coefficient": 1.0},
+        "token_efficiency": {"higher_is_better": true, "coefficient": 0.4},
+        "token_weighted_error_rate": {"higher_is_better": false, "coefficient": -0.5}
+      },
+      "results": {
+        "default_config": {
+          "type": "baseline",
+          "max_performance_gain": 1.0,
+          "token_efficiency": 0.0,
+          "token_weighted_error_rate": 0.0
+        },
+        "llm_default": {
+          "type": "baseline",
+          "max_performance_gain": 1.1,
+          "token_efficiency": 0.04,
+          "token_weighted_error_rate": 0.0
+        },
+        "storagextuner": {
+          "type": "proposed",
+          "max_performance_gain": 1.5,
+          "token_efficiency": 0.14,
           "token_weighted_error_rate": 0.0
         }
       }

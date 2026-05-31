@@ -7,3 +7,7 @@ This experiment is the portable, scaled reproduction of the core storage-tuning 
 ## sqlite_readrandom_claim
 
 This experiment repeats the portable storage-tuning check on a read-heavy workload. It tests whether improvements hold outside the mixed workload used for the minimum reproduction while keeping the same robustness and efficiency measurements.
+
+## sqlite_fillrandom_claim
+
+This experiment repeats the portable storage-tuning check on a write-heavy workload. It tests whether improvements hold when most operations create or update records while preserving the same robustness and efficiency measurements.
