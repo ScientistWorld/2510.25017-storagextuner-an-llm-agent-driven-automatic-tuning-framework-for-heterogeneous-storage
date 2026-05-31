@@ -8,14 +8,14 @@
           "token_weighted_error_rate": 0.0
         },
         "llm_default": {
-          "max_performance_gain": 1.0,
-          "token_efficiency": 0.0,
+          "max_performance_gain": 1.2321,
+          "token_efficiency": 0.122137,
           "token_weighted_error_rate": 0.0
         },
         "storagextuner": {
-          "max_performance_gain": 1.668,
-          "token_efficiency": 0.183263,
-          "token_weighted_error_rate": 0.0
+          "max_performance_gain": 2.0106,
+          "token_efficiency": 0.27795,
+          "token_weighted_error_rate": 0.275028
         }
       }
     },
@@ -27,13 +27,32 @@
           "token_weighted_error_rate": 0.0
         },
         "llm_default": {
-          "max_performance_gain": 1.2177,
-          "token_efficiency": 0.091673,
+          "max_performance_gain": 1.0923,
+          "token_efficiency": 0.032387,
           "token_weighted_error_rate": 0.0
         },
         "storagextuner": {
-          "max_performance_gain": 1.6527,
-          "token_efficiency": 0.1795,
+          "max_performance_gain": 1.4203,
+          "token_efficiency": 0.115305,
+          "token_weighted_error_rate": 0.0
+        }
+      }
+    },
+    "sqlite_fillrandom_claim": {
+      "results": {
+        "default_config": {
+          "max_performance_gain": 1.0,
+          "token_efficiency": 0.0,
+          "token_weighted_error_rate": 0.0
+        },
+        "llm_default": {
+          "max_performance_gain": 1.0,
+          "token_efficiency": 0.0,
+          "token_weighted_error_rate": 0.0
+        },
+        "storagextuner": {
+          "max_performance_gain": 2.82,
+          "token_efficiency": 0.499317,
           "token_weighted_error_rate": 0.0
         }
       }
