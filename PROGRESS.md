@@ -13,12 +13,15 @@
 - After validation review, `scores.json` now reports only the two packaged SQLite reproduction experiments. Paper-scale standardized and RocksDB ablation entries remain in `reference.json` for context, but are not scored as reproduced SQLite results.
 - The highest honest milestone is `core_claim_plus`: the core claim holds on the MixGraph-style workload and an additional read-heavy workload.
 - Continuation audit found and fixed nondeterministic workload seeding from Python's randomized `hash()`; scores are being regenerated with a stable workload seed.
+- Stable-seed CPU job completed successfully on three workloads. Full StorageXTuner improved over defaults on MixGraph-style, read-heavy, and write-heavy workloads.
+- Post-job audit found TWER was counting repaired proposals rather than benchmark-invalid executed configurations. The method now reports repaired proposals separately and scores TWER from executed invalid node digests.
 
 ## Results
 
 - Final MixGraph-style reproduction: default configuration reached 1.0x normalized gain, one-shot tuning reached 1.0x in the final run, and the full StorageXTuner loop reached 1.668x.
 - Read-heavy reproduction: default configuration reached 1.0x, one-shot tuning reached 1.2177x, and the full StorageXTuner loop reached 1.6527x.
-- Constraint result for the core claim: the full method's token-weighted error rate was 0.0 on both local workloads, and evaluation reads method artifacts rather than recomputing the search.
+- Stable-seed audit run before TWER accounting correction: MixGraph-style full loop reached 2.0106x, read-heavy reached 1.4203x, and write-heavy reached 2.82x over each run's default configuration.
+- Constraint result for the core claim: evaluation reads method artifacts rather than recomputing the search, and the corrected robustness metric counts benchmark-invalid executed configurations while preserving repaired-proposal counts for audit.
 - Ablation artifacts were generated for the MixGraph-style workload. Dynamic insights reached the highest raw throughput in the final run, while the full method maintained zero invalid attempts.
 
 ## Remaining
@@ -26,7 +29,7 @@
 - Higher milestones would require reproducing the paper's broader RocksDB, LevelDB, CacheLib, and MySQL experiments or a stronger ablation match where the full validated mode also has the best raw throughput.
 - The paper-scale standardized and ablation tables are documented but not claimed as reproduced scores in this packaged gym.
 - The scaled MixGraph ablation artifacts are retained under `artifacts/`, but they are not included in `scores.json` because dynamic insights achieved higher raw throughput than the fully validated mode in the final run.
-- Regenerate `scores.json` after the stable-seed fix and added write-heavy workload, then restore `core_claim_plus` if the results remain supportive.
+- Regenerate `scores.json` after the TWER accounting correction, then restore `core_claim_plus` if the results remain supportive.
 
 ## Issues
 

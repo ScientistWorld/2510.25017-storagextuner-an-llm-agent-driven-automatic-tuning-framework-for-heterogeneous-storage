@@ -5,4 +5,4 @@ action: submit
 gpus: 0
 test: true
 milestone: core_claim
-notes: "CPU audit job: rerun the scaled StorageXTuner reproduction after fixing deterministic workload seeding and adding a write-heavy SQLite workload to the scored suite."
+notes: "CPU audit job: rerun the scaled StorageXTuner reproduction after correcting TWER accounting to score benchmark-invalid executed configurations while separately reporting repaired proposals."

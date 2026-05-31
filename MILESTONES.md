@@ -9,6 +9,11 @@
 - Fixed nondeterministic workload seeding in the SQLite benchmark before restoring higher milestone claims.
 - Submitting a CPU reproduction job to regenerate scores with stable workloads and an added write-heavy setting.
 
+### [2026-05-31 07:45] - core_claim
+- Stable-seed CPU job completed successfully and improved over defaults on all three packaged workloads.
+- Fixed robustness accounting so token-weighted error rate scores benchmark-invalid executed configurations, with repaired proposals reported separately.
+- Submitting one more CPU job to regenerate scores after the metric-accounting correction.
+
 ### [2026-05-31 07:31] - core_claim_plus
 - Reproduced the core StorageXTuner claim on two packaged SQLite storage workloads.
 - Full agent loop improved normalized throughput over default and one-shot baselines while preserving zero token-weighted invalid-configuration errors.

@@ -202,7 +202,8 @@ class Searcher:
         self.use_dynamic = use_dynamic
         self.validation = validation
         self.resources = Resources()
-        self.invalid_attempts = 0
+        self.invalid_proposals = 0
+        self.repaired_proposals = 0
         self.tokens = 0
 
     def propose(self, current: Node, insights: list[Insight], mode: str) -> list[Node]:
@@ -218,11 +219,12 @@ class Searcher:
             node = Node(self._node_id(cand, current.depth + 1, len(candidates)), current.node_id, cand, depth=current.depth + 1)
             ok, _ = validate_config(cand, self.resources)
             if self.validation and not ok:
-                self.invalid_attempts += 1
+                self.invalid_proposals += 1
+                self.repaired_proposals += 1
                 repaired = self._repair(cand)
                 node = Node(self._node_id(repaired, current.depth + 1, len(candidates)), current.node_id, repaired, depth=current.depth + 1)
             elif not ok:
-                self.invalid_attempts += 1
+                self.invalid_proposals += 1
             candidates.append(node)
         return candidates
 
@@ -319,6 +321,7 @@ def run_tuner(mode: str, workload: str, rounds: int, output_dir: Path) -> dict:
             break
     default_tp = root.digest["throughput_ops_per_s"]
     peak_tp = best.digest["throughput_ops_per_s"]
+    executed_invalid = sum(1 for node in all_nodes if node.digest and not node.digest["valid"])
     result = {
         "mode": mode,
         "workload": workload,
@@ -329,10 +332,12 @@ def run_tuner(mode: str, workload: str, rounds: int, output_dir: Path) -> dict:
         "best_digest": best.digest,
         "default_digest": root.digest,
         "tokens": searcher.tokens,
-        "invalid_attempts": searcher.invalid_attempts,
+        "invalid_attempts": executed_invalid,
+        "invalid_proposals": searcher.invalid_proposals,
+        "repaired_proposals": searcher.repaired_proposals,
         "max_performance_gain": round(peak_tp / default_tp, 4),
         "token_efficiency": round(((peak_tp / default_tp) - 1.0) / max(1, searcher.tokens / 1000), 6),
-        "token_weighted_error_rate": round(searcher.invalid_attempts / max(1, searcher.tokens / 1000), 6),
+        "token_weighted_error_rate": round(executed_invalid / max(1, searcher.tokens / 1000), 6),
         "insights": reflector.to_json(),
     }
     (output_dir / "result.json").write_text(json.dumps(result, indent=2) + "\n")
