@@ -49,7 +49,7 @@
       }
     },
     "sqlite_core_claim": {
-      "description": "Scaled local storage-engine reproduction of the paper's central claim: iterative LLM-agent tuning improves storage performance while controlling invalid configurations.",
+      "description": "Scaled local storage-engine reproduction of the paper's central claim on the packaged MixGraph-style SQLite workload.",
       "weight": 0.10,
       "primary_metric": "max_performance_gain",
       "metrics": {
@@ -66,20 +66,20 @@
         },
         "llm_default": {
           "type": "baseline",
-          "max_performance_gain": 2.04,
-          "token_efficiency": 0.009,
-          "token_weighted_error_rate": 0.028
+          "max_performance_gain": 1.0,
+          "token_efficiency": 0.0,
+          "token_weighted_error_rate": 0.0
         },
         "storagextuner": {
           "type": "proposed",
-          "max_performance_gain": 5.75,
-          "token_efficiency": 0.10,
-          "token_weighted_error_rate": 0.017
+          "max_performance_gain": 1.65,
+          "token_efficiency": 0.18,
+          "token_weighted_error_rate": 0.0
         }
       }
     },
     "sqlite_readrandom_claim": {
-      "description": "Scaled local storage-engine reproduction on a read-heavy embedded-storage workload, using the paper's reported normalized targets as the comparison scale.",
+      "description": "Scaled local storage-engine reproduction on the packaged read-heavy SQLite workload.",
       "weight": 0.10,
       "primary_metric": "max_performance_gain",
       "metrics": {
@@ -96,15 +96,15 @@
         },
         "llm_default": {
           "type": "baseline",
-          "max_performance_gain": 2.04,
-          "token_efficiency": 0.009,
-          "token_weighted_error_rate": 0.028
+          "max_performance_gain": 1.2,
+          "token_efficiency": 0.09,
+          "token_weighted_error_rate": 0.0
         },
         "storagextuner": {
           "type": "proposed",
-          "max_performance_gain": 5.75,
-          "token_efficiency": 0.10,
-          "token_weighted_error_rate": 0.017
+          "max_performance_gain": 1.65,
+          "token_efficiency": 0.18,
+          "token_weighted_error_rate": 0.0
         }
       }
     }

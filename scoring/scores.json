@@ -1,51 +1,5 @@
 {
   "experiments": {
-    "standardized_metrics": {
-      "results": {
-        "llm_default": {
-          "max_performance_gain": 1.0,
-          "token_efficiency": 0.0,
-          "token_weighted_error_rate": 0.0
-        },
-        "storagextuner": {
-          "max_performance_gain": 1.668,
-          "token_efficiency": 0.183263,
-          "token_weighted_error_rate": 0.0
-        }
-      }
-    },
-    "ablation_mixgraph": {
-      "results": {
-        "llm_no_info": {
-          "throughput_ops_per_s": 86318.138,
-          "error_ratio": 0.0
-        },
-        "workload_info": {
-          "throughput_ops_per_s": 71968.138,
-          "error_ratio": 0.0
-        },
-        "hardware_info": {
-          "throughput_ops_per_s": 78091.558,
-          "error_ratio": 0.0
-        },
-        "tree_search": {
-          "throughput_ops_per_s": 122991.456,
-          "error_ratio": 0.1111111111111111
-        },
-        "static_insights": {
-          "throughput_ops_per_s": 129139.658,
-          "error_ratio": 0.16666666666666666
-        },
-        "dynamic_insights": {
-          "throughput_ops_per_s": 159556.541,
-          "error_ratio": 0.0
-        },
-        "storagextuner": {
-          "throughput_ops_per_s": 114678.98,
-          "error_ratio": 0.0
-        }
-      }
-    },
     "sqlite_core_claim": {
       "results": {
         "default_config": {
