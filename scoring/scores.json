@@ -27,13 +27,13 @@
           "token_weighted_error_rate": 0.0
         },
         "llm_default": {
-          "max_performance_gain": 1.2373,
-          "token_efficiency": 0.05382,
+          "max_performance_gain": 1.082,
+          "token_efficiency": 0.018569,
           "token_weighted_error_rate": 0.0
         },
         "storagextuner": {
-          "max_performance_gain": 1.2164,
-          "token_efficiency": 0.019882,
+          "max_performance_gain": 1.1823,
+          "token_efficiency": 0.009318,
           "token_weighted_error_rate": 0.0
         }
       }
