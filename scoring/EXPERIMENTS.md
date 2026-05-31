@@ -11,3 +11,9 @@ All methods are normalized against the standalone `default_config` artifact for 
 This experiment repeats the RocksDB storage-tuning check on a read-heavy workload. It tests whether improvements hold outside the mixed workload used for the minimum reproduction while keeping the same robustness and efficiency measurements.
 
 All methods are normalized against the standalone `default_config` artifact for this workload.
+
+## ablation_mixgraph
+
+This experiment compares progressively stronger automatic tuning variants on the same MixGraph-style RocksDB workload. It checks whether richer context, iterative search, reusable feedback, and validation improve the best measured throughput while keeping invalid configuration behavior controlled.
+
+This experiment reports absolute best throughput and an invalid/error ratio derived from each method artifact.

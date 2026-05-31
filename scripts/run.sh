@@ -1,11 +1,10 @@
 #!/bin/bash
-# CPU job: rerun the read-heavy RocksDB setting with widened StorageXTuner tree search.
+# CPU job: run missing MixGraph ablations for the paper's secondary component claim.
 
 set -euo pipefail
 
 cd /home/user
 
-bash scripts/baseline.sh rocksdb readrandom
-bash scripts/method.sh rocksdb readrandom 4 "llm_default full"
+bash scripts/method.sh rocksdb mixgraph 2 "no_info workload_info hardware_info tree_search static_insights dynamic_insights"
 bash scripts/evaluate.sh artifacts
 python validate.py --compare

@@ -4,5 +4,5 @@
 action: submit
 gpus: 0
 test: false
-milestone: core_claim
-notes: "Rerun read-heavy RocksDB after widening full-mode StorageXTuner search with proposal-insight composition and guarded LLM branch selection; strict eval should decide whether core_claim_plus is restored."
+milestone: core_claim_plus
+notes: "Run the missing MixGraph component ablations with the artifact-only ablation scorer; existing core-claim artifacts remain in place for strict comparison."

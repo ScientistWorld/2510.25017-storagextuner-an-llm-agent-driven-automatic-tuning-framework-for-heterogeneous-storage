@@ -11,6 +11,16 @@ MODE_TO_METHOD = {
     "full": "storagextuner",
 }
 
+ABLATION_MODE_TO_METHOD = {
+    "no_info": "llm_no_info",
+    "workload_info": "workload_info",
+    "hardware_info": "hardware_info",
+    "tree_search": "tree_search",
+    "static_insights": "static_insights",
+    "dynamic_insights": "dynamic_insights",
+    "full": "storagextuner",
+}
+
 TARGETS = {
     ("rocksdb", "mixgraph"): "rocksdb_mixgraph_claim",
     ("rocksdb", "readrandom"): "rocksdb_readrandom_claim",
@@ -40,6 +50,20 @@ def summarize_method(result: dict, canonical_default_tp: float | None = None) ->
         "max_performance_gain": round(gain, 4),
         "token_efficiency": round((gain - 1.0) / token_units, 6) if tokens > 0 else 0.0,
         "token_weighted_error_rate": round(invalid_attempts / token_units, 6) if tokens > 0 else 0.0,
+    }
+
+
+def summarize_ablation(result: dict) -> dict:
+    best = result.get("best_digest") or {}
+    nodes = result.get("nodes") or []
+    invalid_attempts = sum(1 for node in nodes if node.get("digest") and not node["digest"].get("valid", False))
+    if not nodes:
+        invalid_attempts = int(result.get("invalid_attempts", 0))
+    invalid_proposals = int(result.get("invalid_proposals", 0))
+    attempted = max(1, max(0, len(nodes) - 1) + invalid_proposals)
+    return {
+        "throughput_ops_per_s": round(float(best.get("throughput_ops_per_s", 0.0)), 3),
+        "error_ratio": round((invalid_attempts + invalid_proposals) / attempted, 6),
     }
 
 
@@ -80,6 +104,17 @@ def main() -> None:
                 scores[exp_name]["results"][method_name] = summarize_method(result, canonical_default_tp)
             elif not args.allow_partial:
                 missing.append(f"{target[0]}/{target[1]}:{mode}")
+
+    mixgraph_results = by_target.get(("rocksdb", "mixgraph"), {})
+    ablation_scores = {}
+    for mode, method_name in ABLATION_MODE_TO_METHOD.items():
+        result = mixgraph_results.get(mode)
+        if result:
+            ablation_scores[method_name] = summarize_ablation(result)
+        elif not args.allow_partial:
+            missing.append(f"rocksdb/mixgraph:{mode}")
+    if ablation_scores:
+        scores["ablation_mixgraph"] = {"results": ablation_scores}
 
     scores = {k: v for k, v in scores.items() if v["results"]}
     if missing:

@@ -1,6 +1,6 @@
 # Reproduction Milestones
 
-**Current: core_claim**
+**Current: core_claim_plus**
 
 ## Progress Log
 
@@ -40,5 +40,10 @@
 - Kept the milestone at `core_claim` and widened the real StorageXTuner Searcher path with duplicate avoidance, proposal-insight composition, and a measured-throughput guard for implausible LLM branch selection.
 - Resubmitting the read-heavy workload with four rounds to test whether the second setting now supports `core_claim_plus`.
 
+### [2026-05-31 09:36] - core_claim_plus
+- Job `09543956-c5d` completed successfully and restored the additional-workload claim.
+- Strict scores now show `storagextuner` beating default and one-shot LLM tuning on both RocksDB MixGraph and readrandom, with zero token-weighted error rate.
+- Added an artifact-based MixGraph ablation evaluator and queued a secondary-claim job for the paper's component ablation.
+
 ## Stop Justification
-- Not stopped. The current submission is extending the validated RocksDB local-LLM path to the read-heavy workload.
+- Not stopped. The current submission is extending the validated RocksDB local-LLM path to the MixGraph ablation experiment.

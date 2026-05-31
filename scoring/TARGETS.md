@@ -15,3 +15,11 @@ Measures whether the same RocksDB tuning setup improves a read-heavy workload, g
 - **Metric**: `max_performance_gain` (higher is better)
 - **Constraint metrics**: `token_efficiency` (higher is better), `token_weighted_error_rate` (lower is better)
 - **Run**: `bash scripts/reproduce.sh`
+
+## Secondary: ablation_mixgraph
+
+Measures whether adding context, search, insight memory, dynamic feedback, and validation changes MixGraph tuning quality and invalid-proposal behavior.
+
+- **Metric**: `throughput_ops_per_s` (higher is better)
+- **Constraint metric**: `error_ratio` (lower is better)
+- **Run**: `bash scripts/reproduce.sh`
