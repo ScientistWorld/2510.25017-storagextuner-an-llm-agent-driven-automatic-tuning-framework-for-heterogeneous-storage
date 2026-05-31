@@ -10,7 +10,7 @@
 
 set -euo pipefail
 
-cd /home/user
+cd "$(dirname "$0")/.."
 mkdir -p data/downloads
 
 MODEL_DIR="data/downloads/Qwen2.5-0.5B-Instruct"
