@@ -3,4 +3,4 @@ action: done
 gpus: 0
 test: false
 milestone: secondary_claims
-notes: "Made download.sh repo-relative, verified Qwen HF URLs, and tracked data/downloads/.gitkeep for fresh clones."
+notes: "Secondary-claim reproduction is packaged; regenerated artifact-only scores with full benefit and constraint metrics, and validation passes."

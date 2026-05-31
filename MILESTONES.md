@@ -50,5 +50,9 @@
 - `ablation_mixgraph` now scores all paper component variants from artifacts; the full method preserves zero invalid/error ratio and improves over the no-info baseline, although throughput is not monotonic across every ablation variant at this scaled workload size.
 - The paper-scale `standardized_metrics` table is kept in `reference.json` for context but is not scored from the scaled RocksDB-only artifacts because the units are not directly comparable.
 
+### [2026-05-31 10:18] - secondary_claims
+- Expanded artifact-only scoring to include the declared p99 latency, memory, mean-valid-gain, and component-normalized metrics for all reproduced experiments.
+- Regenerated `scoring/scores.json`; `python validate.py --compare` passes with the fuller benefit and constraint metric set.
+
 ## Stop Justification
 - Completed at milestone `secondary_claims`.

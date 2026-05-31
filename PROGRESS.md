@@ -26,6 +26,7 @@
 - The evaluator now has an artifact-only `ablation_mixgraph` path that scores absolute throughput and invalid/error ratio for the paper's component variants without importing from `method/`.
 - Job `1802d094-888` completed the MixGraph ablation artifacts and strict validation passed for the scored reproduction experiments.
 - Follow-up validation showed that the scaled RocksDB-only aggregate was not comparable to the paper-scale `standardized_metrics` table, so that derived score was removed from `scores.json`.
+- The artifact evaluator now reports the full declared metric surface for reproduced experiments, including mean valid gain, p99 latency gain, memory-over-default constraints, component-normalized ablation gain, and invalid/error rates.
 
 ## Results
 
@@ -33,6 +34,7 @@
 - RocksDB MixGraph local-LLM scores support `core_claim`: `storagextuner` MPG 1.0918, `llm_default` MPG 1.0522, `default_config` MPG 1.0, and token-weighted error rate 0.0 for all methods.
 - RocksDB readrandom now supports `core_claim_plus`: `storagextuner` MPG 1.1823, `llm_default` MPG 1.0820, `default_config` MPG 1.0, and token-weighted error rate 0.0 for all methods.
 - MixGraph ablation supports `secondary_claims` on robustness: `storagextuner` error ratio 0.0 versus 0.3333 for no/workload/hardware context variants and 0.1429 for static/dynamic insights. Throughput is mixed at this scale: full StorageXTuner is better than no-info but not the top ablation variant.
+- Current strict artifact validation passes after regenerating `scoring/scores.json` with the expanded constraint metrics.
 
 ## Remaining
 
