@@ -36,20 +36,20 @@
       "primary_metric": "component_performance_gain",
       "metrics": {
         "throughput_ops_per_s": {"higher_is_better": true, "coefficient": 0.0, "description": "Paper-reported absolute throughput retained as context only; train/test scoring uses hardware-normalized ratios."},
-        "component_performance_gain": {"higher_is_better": true, "coefficient": 1.0, "description": "Best selected throughput divided by the no-guidance ablation baseline in the same slice."},
-        "mean_valid_component_gain": {"higher_is_better": true, "coefficient": 0.45, "description": "Mean valid selected-candidate throughput divided by the no-guidance ablation baseline in the same slice."},
+        "component_performance_gain": {"higher_is_better": true, "coefficient": 1.0, "description": "Best selected throughput divided by the no-guidance ablation baseline in the same scaled benchmark slice."},
+        "mean_valid_component_gain": {"higher_is_better": true, "coefficient": 0.45, "description": "Mean valid selected-candidate throughput divided by the no-guidance ablation baseline in the same scaled benchmark slice."},
         "p99_latency_gain": {"higher_is_better": true, "coefficient": 0.25, "description": "Default p99 latency divided by selected-candidate p99 latency."},
         "memory_over_default": {"higher_is_better": false, "coefficient": -0.15, "description": "Selected-candidate memory use divided by default memory use."},
         "error_ratio": {"higher_is_better": false, "coefficient": -0.6, "description": "Share of selected or proposed configurations that were invalid."}
       },
       "results": {
         "llm_no_info": {"type": "baseline", "throughput_ops_per_s": 65908, "component_performance_gain": 1.0, "error_ratio": 0.56},
-        "workload_info": {"type": "baseline", "throughput_ops_per_s": 87664, "component_performance_gain": 1.3301, "error_ratio": 0.41},
-        "hardware_info": {"type": "baseline", "throughput_ops_per_s": 98470, "component_performance_gain": 1.4941, "error_ratio": 0.38},
-        "tree_search": {"type": "baseline", "throughput_ops_per_s": 161847, "component_performance_gain": 2.4557, "error_ratio": 0.22},
-        "static_insights": {"type": "baseline", "throughput_ops_per_s": 185542, "component_performance_gain": 2.8152, "error_ratio": 0.18},
-        "dynamic_insights": {"type": "baseline", "throughput_ops_per_s": 247257, "component_performance_gain": 3.7515, "error_ratio": 0.10},
-        "storagextuner": {"type": "proposed", "throughput_ops_per_s": 246352, "component_performance_gain": 3.7378, "error_ratio": 0.0}
+        "workload_info": {"type": "baseline", "throughput_ops_per_s": 87664, "component_performance_gain": 1.0489, "error_ratio": 0.41},
+        "hardware_info": {"type": "baseline", "throughput_ops_per_s": 98470, "component_performance_gain": 1.0608, "error_ratio": 0.38},
+        "tree_search": {"type": "baseline", "throughput_ops_per_s": 161847, "component_performance_gain": 1.0526, "error_ratio": 0.22},
+        "static_insights": {"type": "baseline", "throughput_ops_per_s": 185542, "component_performance_gain": 1.0087, "error_ratio": 0.18},
+        "dynamic_insights": {"type": "baseline", "throughput_ops_per_s": 247257, "component_performance_gain": 1.0348, "error_ratio": 0.10},
+        "storagextuner": {"type": "proposed", "throughput_ops_per_s": 246352, "component_performance_gain": 1.0671, "error_ratio": 0.0}
       }
     },
     "rocksdb_mixgraph_claim": {
