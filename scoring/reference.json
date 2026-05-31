@@ -2,7 +2,7 @@
   "experiments": {
     "standardized_metrics": {
       "description": "Paper Table 3 standardized metrics for LLM-driven storage tuning.",
-      "weight": 0.0,
+      "weight": 0.01,
       "primary_metric": "max_performance_gain",
       "metrics": {
         "max_performance_gain": {"higher_is_better": true, "coefficient": 1.0, "description": "Best observed throughput gain over the default configuration."},
@@ -32,7 +32,7 @@
     },
     "ablation_mixgraph": {
       "description": "Paper Figure 10 ablation on RocksDB MixGraph, measuring performance and invalid configuration ratio as context and safeguards are added.",
-      "weight": 0.30,
+      "weight": 0.29,
       "primary_metric": "throughput_ops_per_s",
       "metrics": {
         "throughput_ops_per_s": {"higher_is_better": true, "coefficient": 1.0, "description": "Best selected RocksDB throughput in operations per second."},

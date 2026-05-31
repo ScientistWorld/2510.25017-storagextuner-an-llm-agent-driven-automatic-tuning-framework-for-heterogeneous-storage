@@ -6,4 +6,4 @@ action: done
 gpus: 0
 test: false
 milestone: secondary_claims
-notes: "Improvements: discovered extra method artifact modes, added consistency/latency/memory triangulation metrics, filled reference metric metadata and reweighted train/test-computed experiments. Notes: no score stubs present; Python evaluators were not run per design-only instruction."
+notes: "Improvements: discovered extra method artifact modes, added consistency/latency/memory triangulation metrics, filled reference metric metadata and used strictly positive experiment weights. Notes: no score stubs present; Python evaluators were not run per design-only instruction."
