@@ -67,6 +67,8 @@ def main() -> None:
             }
 
     scores = {k: v for k, v in scores.items() if v["results"]}
+    if not scores:
+        raise SystemExit(f"no evaluable result artifacts found under {args.artifacts}")
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps({"experiments": scores}, indent=2) + "\n")
 

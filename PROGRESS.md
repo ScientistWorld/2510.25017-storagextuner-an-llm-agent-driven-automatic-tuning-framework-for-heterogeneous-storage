@@ -6,6 +6,7 @@
 - A scaled implementation of the paper's actual agent loop runs on a real SQLite storage benchmark.
 - The evaluator is method-independent and reads artifacts from `artifacts/`.
 - `python validate.py --reference-only` passes.
+- Continuation audit found no completed `scoring/scores.json`; the evaluator now fails fast when artifacts are missing instead of writing empty scores.
 
 ## Results
 

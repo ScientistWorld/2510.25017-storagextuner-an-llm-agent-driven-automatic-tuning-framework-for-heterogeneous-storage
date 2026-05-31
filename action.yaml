@@ -5,4 +5,4 @@ action: submit
 gpus: 0
 test: true
 milestone: method_runs
-notes: "Run the CPU scaled StorageXTuner reproduction on SQLite, generate scores.json, and validate against reference metrics."
+notes: "Continuation audit found no completed scores; rerun the CPU scaled StorageXTuner reproduction to generate scores.json and validate the core claim."
