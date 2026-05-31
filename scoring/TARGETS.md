@@ -18,7 +18,7 @@ Measures whether the same RocksDB tuning setup improves a read-heavy workload, g
 
 ## Secondary: ablation_mixgraph
 
-Measures whether adding context, search, insight memory, dynamic feedback, and validation changes MixGraph tuning quality and invalid-proposal behavior.
+Measures whether progressively stronger tuning variants change MixGraph tuning quality and invalid-proposal behavior under the same workload and resource limits.
 
 - **Metric**: `component_performance_gain` (higher is better)
 - **Context metric**: `throughput_ops_per_s` (higher is better)

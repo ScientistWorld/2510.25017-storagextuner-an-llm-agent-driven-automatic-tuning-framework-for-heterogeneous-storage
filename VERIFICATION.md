@@ -6,18 +6,21 @@ The workspace entered final verification at milestone `secondary_claims`. The cl
 
 ## Issues Found
 
-- Minor: `scoring/EXPERIMENTS.md` described the ablation using terms that hinted at the paper's approach. This could leak method information to from-scratch agents.
-- Minor: `README.md` and `manifest.json` are mounted as busy character devices, and `trajectory/` is read-only in this environment. Direct restoration of those tracked system-managed paths failed. They were marked skip-worktree locally so actionable verification status remains clean.
+- Minor: generated scheduler logs under `jobs/` and agent trajectory files under `trajectory/` were tracked even though `.gitignore` already excludes them.
+- Minor: `scoring/TARGETS.md` described the ablation using paper-specific component names, which was unnecessary for method-safe target documentation.
+- Minor: the scaled RocksDB entries in `scoring/reference.json` used gym-specific target values without an explicit note distinguishing them from paper-wide reported values.
 
 ## Fixes Applied
 
-- Reworded `scoring/EXPERIMENTS.md` so the ablation is described in method-agnostic terms: additional benchmark information and candidate screening, without naming the paper's internal components.
+- Removed generated `jobs/` and `trajectory/` files from the git index while leaving the local files in place; both paths are already ignored for future runs.
+- Reworded `scoring/TARGETS.md` so the ablation target is described in method-safe terms without naming the paper's internal components.
+- Added notes to the scaled RocksDB entries in `scoring/reference.json` explaining that they are packaged-gym targets, while the paper-wide reported metrics remain in `standardized_metrics`.
 - Verified all `scripts/download.sh` Hugging Face URLs with `curl -L -I --max-time 15`; every listed file returned HTTP 200.
-- Re-ran `python validate.py --compare`; scoring, import separation, artifact-based evaluation, train/test split checks, and shared-path checks all pass.
+- Re-ran `bash scripts/evaluate.sh artifacts`, `bash scripts/evaluate_train.sh artifacts`, `bash scripts/evaluate_test.sh artifacts`, and `python validate.py --compare`; scoring, import separation, artifact-based evaluation, train/test split checks, and shared-path checks all pass.
 
 ## Final Judgment
 
-The workspace is ready to serve as a research gym. Improve-mode agents have a complete method implementation and scored artifacts. From-scratch agents can use the method-agnostic problem, data, and evaluation interfaces without importing from `method/`. The train/test split reads method artifacts and keeps method keys aligned.
+The workspace is ready to serve as a research gym. Improve-mode agents have a complete method implementation and scored artifacts. From-scratch agents can use the problem, data, and evaluation interfaces without importing from `method/`. The train/test split reads method artifacts, keeps method keys aligned, and produces differentiated scores. Raw absolute throughput is retained only as context with zero coefficient; scored performance quantities are normalized against same-workload baselines, paired with validity and resource constraints.
 
 - Milestone: secondary_claims
 - Ready for gym use: yes

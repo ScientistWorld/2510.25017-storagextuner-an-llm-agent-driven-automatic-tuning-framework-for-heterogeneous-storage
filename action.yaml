@@ -3,4 +3,4 @@ action: done
 gpus: 0
 test: false
 milestone: secondary_claims
-notes: "Final verification passed at secondary_claims with artifact-only main scoring, train/test split checks, import separation, and download/eval packaging validated."
+notes: "Final verifier passed: secondary_claims is justified, URLs and eval scripts validated, generated logs untracked, and gym docs are method-safe."

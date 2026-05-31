@@ -5,15 +5,27 @@
       "weight": 0.01,
       "primary_metric": "max_performance_gain",
       "metrics": {
-        "max_performance_gain": {"higher_is_better": true, "coefficient": 1.0, "description": "Best observed throughput gain over the default configuration."},
-        "token_efficiency": {"higher_is_better": true, "coefficient": 0.4, "description": "Performance gain per thousand LLM tokens, rewarding efficient tuning."},
-        "token_weighted_error_rate": {"higher_is_better": false, "coefficient": -0.5, "description": "Invalid or unusable configuration attempts per thousand LLM tokens."}
+        "max_performance_gain": {
+          "higher_is_better": true,
+          "coefficient": 1.0,
+          "description": "Best observed throughput gain over the default configuration."
+        },
+        "token_efficiency": {
+          "higher_is_better": true,
+          "coefficient": 0.4,
+          "description": "Performance gain per thousand LLM tokens, rewarding efficient tuning."
+        },
+        "token_weighted_error_rate": {
+          "higher_is_better": false,
+          "coefficient": -0.5,
+          "description": "Invalid or unusable configuration attempts per thousand LLM tokens."
+        }
       },
       "results": {
         "storagextuner": {
           "type": "proposed",
           "max_performance_gain": 5.75,
-          "token_efficiency": 0.10,
+          "token_efficiency": 0.1,
           "token_weighted_error_rate": 0.017
         },
         "elmo_tune": {
@@ -35,21 +47,80 @@
       "weight": 0.29,
       "primary_metric": "component_performance_gain",
       "metrics": {
-        "throughput_ops_per_s": {"higher_is_better": true, "coefficient": 0.0, "description": "Paper-reported absolute throughput retained as context only; train/test scoring uses hardware-normalized ratios."},
-        "component_performance_gain": {"higher_is_better": true, "coefficient": 1.0, "description": "Best selected throughput divided by the no-guidance ablation baseline in the same scaled benchmark slice."},
-        "mean_valid_component_gain": {"higher_is_better": true, "coefficient": 0.45, "description": "Mean valid selected-candidate throughput divided by the no-guidance ablation baseline in the same scaled benchmark slice."},
-        "p99_latency_gain": {"higher_is_better": true, "coefficient": 0.25, "description": "Default p99 latency divided by selected-candidate p99 latency."},
-        "memory_over_default": {"higher_is_better": false, "coefficient": -0.15, "description": "Selected-candidate memory use divided by default memory use."},
-        "error_ratio": {"higher_is_better": false, "coefficient": -0.6, "description": "Share of selected or proposed configurations that were invalid."}
+        "throughput_ops_per_s": {
+          "higher_is_better": true,
+          "coefficient": 0.0,
+          "description": "Paper-reported absolute throughput retained as context only; train/test scoring uses hardware-normalized ratios."
+        },
+        "component_performance_gain": {
+          "higher_is_better": true,
+          "coefficient": 1.0,
+          "description": "Best selected throughput divided by the no-guidance ablation baseline in the same scaled benchmark slice."
+        },
+        "mean_valid_component_gain": {
+          "higher_is_better": true,
+          "coefficient": 0.45,
+          "description": "Mean valid selected-candidate throughput divided by the no-guidance ablation baseline in the same scaled benchmark slice."
+        },
+        "p99_latency_gain": {
+          "higher_is_better": true,
+          "coefficient": 0.25,
+          "description": "Default p99 latency divided by selected-candidate p99 latency."
+        },
+        "memory_over_default": {
+          "higher_is_better": false,
+          "coefficient": -0.15,
+          "description": "Selected-candidate memory use divided by default memory use."
+        },
+        "error_ratio": {
+          "higher_is_better": false,
+          "coefficient": -0.6,
+          "description": "Share of selected or proposed configurations that were invalid."
+        }
       },
       "results": {
-        "llm_no_info": {"type": "baseline", "throughput_ops_per_s": 65908, "component_performance_gain": 1.0, "error_ratio": 0.56},
-        "workload_info": {"type": "baseline", "throughput_ops_per_s": 87664, "component_performance_gain": 1.0489, "error_ratio": 0.41},
-        "hardware_info": {"type": "baseline", "throughput_ops_per_s": 98470, "component_performance_gain": 1.0608, "error_ratio": 0.38},
-        "tree_search": {"type": "baseline", "throughput_ops_per_s": 161847, "component_performance_gain": 1.0526, "error_ratio": 0.22},
-        "static_insights": {"type": "baseline", "throughput_ops_per_s": 185542, "component_performance_gain": 1.0087, "error_ratio": 0.18},
-        "dynamic_insights": {"type": "baseline", "throughput_ops_per_s": 247257, "component_performance_gain": 1.0348, "error_ratio": 0.10},
-        "storagextuner": {"type": "proposed", "throughput_ops_per_s": 246352, "component_performance_gain": 1.0671, "error_ratio": 0.0}
+        "llm_no_info": {
+          "type": "baseline",
+          "throughput_ops_per_s": 65908,
+          "component_performance_gain": 1.0,
+          "error_ratio": 0.56
+        },
+        "workload_info": {
+          "type": "baseline",
+          "throughput_ops_per_s": 87664,
+          "component_performance_gain": 1.0489,
+          "error_ratio": 0.41
+        },
+        "hardware_info": {
+          "type": "baseline",
+          "throughput_ops_per_s": 98470,
+          "component_performance_gain": 1.0608,
+          "error_ratio": 0.38
+        },
+        "tree_search": {
+          "type": "baseline",
+          "throughput_ops_per_s": 161847,
+          "component_performance_gain": 1.0526,
+          "error_ratio": 0.22
+        },
+        "static_insights": {
+          "type": "baseline",
+          "throughput_ops_per_s": 185542,
+          "component_performance_gain": 1.0087,
+          "error_ratio": 0.18
+        },
+        "dynamic_insights": {
+          "type": "baseline",
+          "throughput_ops_per_s": 247257,
+          "component_performance_gain": 1.0348,
+          "error_ratio": 0.1
+        },
+        "storagextuner": {
+          "type": "proposed",
+          "throughput_ops_per_s": 246352,
+          "component_performance_gain": 1.0671,
+          "error_ratio": 0.0
+        }
       }
     },
     "rocksdb_mixgraph_claim": {
@@ -57,12 +128,36 @@
       "weight": 0.35,
       "primary_metric": "max_performance_gain",
       "metrics": {
-        "max_performance_gain": {"higher_is_better": true, "coefficient": 1.0, "description": "Best selected throughput gain over the default configuration."},
-        "mean_valid_performance_gain": {"higher_is_better": true, "coefficient": 0.55, "description": "Mean throughput gain across valid selected candidates, rewarding consistently good proposals."},
-        "p99_latency_gain": {"higher_is_better": true, "coefficient": 0.35, "description": "Default p99 latency divided by selected-candidate p99 latency."},
-        "memory_over_default": {"higher_is_better": false, "coefficient": -0.25, "description": "Selected-candidate memory use divided by default memory use."},
-        "token_efficiency": {"higher_is_better": true, "coefficient": 0.4, "description": "Performance gain per thousand LLM tokens, rewarding efficient tuning."},
-        "token_weighted_error_rate": {"higher_is_better": false, "coefficient": -0.5, "description": "Invalid or unusable configuration attempts per thousand LLM tokens."}
+        "max_performance_gain": {
+          "higher_is_better": true,
+          "coefficient": 1.0,
+          "description": "Best selected throughput gain over the default configuration."
+        },
+        "mean_valid_performance_gain": {
+          "higher_is_better": true,
+          "coefficient": 0.55,
+          "description": "Mean throughput gain across valid selected candidates, rewarding consistently good proposals."
+        },
+        "p99_latency_gain": {
+          "higher_is_better": true,
+          "coefficient": 0.35,
+          "description": "Default p99 latency divided by selected-candidate p99 latency."
+        },
+        "memory_over_default": {
+          "higher_is_better": false,
+          "coefficient": -0.25,
+          "description": "Selected-candidate memory use divided by default memory use."
+        },
+        "token_efficiency": {
+          "higher_is_better": true,
+          "coefficient": 0.4,
+          "description": "Performance gain per thousand LLM tokens, rewarding efficient tuning."
+        },
+        "token_weighted_error_rate": {
+          "higher_is_better": false,
+          "coefficient": -0.5,
+          "description": "Invalid or unusable configuration attempts per thousand LLM tokens."
+        }
       },
       "results": {
         "default_config": {
@@ -83,19 +178,44 @@
           "token_efficiency": 0.18,
           "token_weighted_error_rate": 0.0
         }
-      }
+      },
+      "notes": "This is a scaled RocksDB-only benchmark target for the packaged gym. Paper-wide context remains in standardized_metrics; the paper does not report this exact scaled artifact setting."
     },
     "rocksdb_readrandom_claim": {
       "description": "Scaled RocksDB reproduction on the packaged read-heavy workload.",
       "weight": 0.35,
       "primary_metric": "max_performance_gain",
       "metrics": {
-        "max_performance_gain": {"higher_is_better": true, "coefficient": 1.0, "description": "Best selected throughput gain over the default configuration."},
-        "mean_valid_performance_gain": {"higher_is_better": true, "coefficient": 0.55, "description": "Mean throughput gain across valid selected candidates, rewarding consistently good proposals."},
-        "p99_latency_gain": {"higher_is_better": true, "coefficient": 0.35, "description": "Default p99 latency divided by selected-candidate p99 latency."},
-        "memory_over_default": {"higher_is_better": false, "coefficient": -0.25, "description": "Selected-candidate memory use divided by default memory use."},
-        "token_efficiency": {"higher_is_better": true, "coefficient": 0.4, "description": "Performance gain per thousand LLM tokens, rewarding efficient tuning."},
-        "token_weighted_error_rate": {"higher_is_better": false, "coefficient": -0.5, "description": "Invalid or unusable configuration attempts per thousand LLM tokens."}
+        "max_performance_gain": {
+          "higher_is_better": true,
+          "coefficient": 1.0,
+          "description": "Best selected throughput gain over the default configuration."
+        },
+        "mean_valid_performance_gain": {
+          "higher_is_better": true,
+          "coefficient": 0.55,
+          "description": "Mean throughput gain across valid selected candidates, rewarding consistently good proposals."
+        },
+        "p99_latency_gain": {
+          "higher_is_better": true,
+          "coefficient": 0.35,
+          "description": "Default p99 latency divided by selected-candidate p99 latency."
+        },
+        "memory_over_default": {
+          "higher_is_better": false,
+          "coefficient": -0.25,
+          "description": "Selected-candidate memory use divided by default memory use."
+        },
+        "token_efficiency": {
+          "higher_is_better": true,
+          "coefficient": 0.4,
+          "description": "Performance gain per thousand LLM tokens, rewarding efficient tuning."
+        },
+        "token_weighted_error_rate": {
+          "higher_is_better": false,
+          "coefficient": -0.5,
+          "description": "Invalid or unusable configuration attempts per thousand LLM tokens."
+        }
       },
       "results": {
         "default_config": {
@@ -116,7 +236,8 @@
           "token_efficiency": 0.18,
           "token_weighted_error_rate": 0.0
         }
-      }
+      },
+      "notes": "This is a scaled RocksDB-only benchmark target for the packaged gym. Paper-wide context remains in standardized_metrics; the paper does not report this exact scaled artifact setting."
     }
   }
 }
