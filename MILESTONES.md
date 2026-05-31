@@ -25,5 +25,10 @@
 - Added response-grounded LLM proposal repair, a compact retry prompt, RocksDB-specific static insights, and profile-driven fallback knob ordering.
 - Resubmitting a one-workload RocksDB MixGraph validation job before widening back to both scored workloads.
 
+### [2026-05-31 08:36] - method_runs
+- Reviewed failed RocksDB local-LLM job `633f1797-d45`; the first LLM proposal produced a usable config, but a later retry echoed the current node unchanged and strict mode aborted.
+- Changed strict local-LLM validation to require at least one usable LLM candidate over the run instead of aborting on a single malformed/repeated proposal.
+- The Searcher now completes failed individual LLM branches with benchmark-profile edits and records LLM fallbacks/candidate counts in the result.
+
 ## Stop Justification
 - Not stopped. The current submission is validating the fixed local LLM-backed StorageXTuner path on real RocksDB artifacts.

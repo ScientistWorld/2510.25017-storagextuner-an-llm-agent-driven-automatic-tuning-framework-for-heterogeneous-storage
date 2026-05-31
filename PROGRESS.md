@@ -16,6 +16,8 @@
 - The evaluator now recomputes MPG, token efficiency, and token-weighted error rate from raw artifact fields and fails on missing required RocksDB workloads/methods in strict mode.
 - Failed job `d94ceb86-1b3` confirmed the RocksDB baseline path executes on compute, then exposed brittle local-LLM proposal parsing. The Searcher now retries malformed proposal JSON and repairs candidates only from values present in the LLM response.
 - Static insights and fallback knob ordering are now benchmark-profile driven, so the RocksDB run no longer uses SQLite-only knob names during Searcher expansion.
+- Failed job `633f1797-d45` progressed one step further: the first local-LLM proposal yielded a valid RocksDB candidate, then a later retry repeated the current config and strict mode aborted. Strict local-LLM validation now checks run-level usefulness instead of aborting on one unusable proposal.
+- Searcher artifacts now include `llm_candidate_configs` and `llm_repaired_candidates`, making it visible whether a run used recovered LLM candidates or profile-driven branch completion.
 
 ## Results
 
@@ -38,6 +40,7 @@
 - The current `scoring/scores.json` is stale SQLite output and should not be committed as final evidence; the next job must regenerate it from RocksDB artifacts.
 - Scheduler log paths in the first job notification were not mounted at the advertised absolute path, but the workspace contains job logs under `jobs/` and the generated artifacts/scores are present.
 - Local Qwen sometimes emits valid-looking but schema-invalid proposal JSON. The repair path is intentionally bounded to values actually present in the LLM response, and strict mode still fails if no response-grounded candidate can be recovered.
+- Local Qwen also sometimes repeats the current node unchanged. Such calls are counted as invalid proposals/fallbacks, and the StorageXTuner branch is completed using the active profile's knob order rather than aborting the whole run.
 
 ## Deviations from Paper
 

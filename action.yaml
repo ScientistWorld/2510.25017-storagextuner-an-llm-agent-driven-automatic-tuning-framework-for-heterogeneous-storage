@@ -5,4 +5,4 @@ action: submit
 gpus: 0
 test: false
 milestone: method_runs
-notes: "Validate the fixed local-LLM StorageXTuner proposal path on the RocksDB MixGraph workload and write partial recomputed scores."
+notes: "Validate run-level strict local-LLM StorageXTuner on RocksDB MixGraph after allowing profile-driven branch completion for repeated or malformed proposals."

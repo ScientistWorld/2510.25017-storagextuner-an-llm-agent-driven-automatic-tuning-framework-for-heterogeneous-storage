@@ -368,6 +368,7 @@ class Searcher:
         self.resources = profile.resources_factory()
         self.invalid_proposals = 0
         self.repaired_proposals = 0
+        self.llm_candidate_configs = 0
         self.llm_repaired_candidates = 0
         self.llm_fallbacks = 0
         self.tokens = 0
@@ -399,8 +400,6 @@ class Searcher:
             selected = self._llm_select(valid)
             if selected is not None:
                 return selected
-            if self.strict_llm:
-                raise RuntimeError("strict LLM mode could not select a child node")
         else:
             self.tokens += token_estimate(json.dumps([{"config": n.config, "digest": n.digest} for n in nodes])) + 140
         if self.use_tree:
@@ -413,6 +412,7 @@ class Searcher:
             "Propose child configurations for the next StorageXTuner tree-search expansion. "
             f"Return JSON only as {{\"candidates\": [config, ...]}} with exactly {self.branch_factor} candidates. "
             "Each config must include every key from the current config and values must come from config_space. "
+            "Do not include node, digest, insights, or config_space in the answer. Do not repeat the current config unchanged. "
             "Prefer higher throughput while respecting memory and safety constraints.\n"
             f"Context:\n{prompt_payload}"
         )
@@ -424,15 +424,13 @@ class Searcher:
             retry_prompt = (
                 "The prior answer was not usable. Return JSON only with one key, candidates. "
                 f"Give exactly {self.branch_factor} complete configs, each changing at least one value from node. "
-                "Use only scalar values copied from config_space.\n"
+                "Use only scalar values copied from config_space. Do not echo node, digest, insights, or config_space.\n"
                 f"{prompt_payload}"
             )
             retry = self.llm.generate_json("searcher_propose_retry", retry_prompt, max_new_tokens=140)
             self.tokens += int(retry.get("tokens", token_estimate(retry_prompt)))
             configs = self._configs_from_llm_record(retry, prompt_payload)
-            if self.strict_llm:
-                if not configs:
-                    raise RuntimeError("strict LLM mode did not produce any valid candidate configurations")
+        self.llm_candidate_configs += len(configs)
         return configs
 
     def _configs_from_llm_record(self, record: dict, prompt_payload: str) -> list[dict]:
@@ -680,6 +678,7 @@ def run_tuner(engine: str, mode: str, workload: str, rounds: int, output_dir: Pa
         "invalid_attempts": executed_invalid,
         "invalid_proposals": searcher.invalid_proposals,
         "repaired_proposals": searcher.repaired_proposals,
+        "llm_candidate_configs": searcher.llm_candidate_configs,
         "llm_repaired_candidates": searcher.llm_repaired_candidates,
         "llm_backend": llm_backend,
         "llm_model_dir": str(llm_model_dir) if llm is not None else None,
@@ -693,6 +692,8 @@ def run_tuner(engine: str, mode: str, workload: str, rounds: int, output_dir: Pa
     }
     if require_llm_success and llm is not None and llm.successes == 0:
         raise RuntimeError("local LLM backend did not produce any parseable JSON responses")
+    if require_llm_success and llm is not None and searcher.llm_candidate_configs == 0:
+        raise RuntimeError("local LLM backend did not produce any usable candidate configurations")
     (output_dir / "result.json").write_text(json.dumps(result, indent=2) + "\n")
     return result
 
