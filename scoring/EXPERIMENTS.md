@@ -14,6 +14,6 @@ All methods are normalized against the standalone `default_config` artifact for 
 
 ## ablation_mixgraph
 
-This experiment compares progressively stronger automatic tuning variants on the same MixGraph-style RocksDB workload. It checks whether richer context, iterative search, reusable feedback, and validation improve the best measured throughput while keeping invalid configuration behavior controlled.
+This experiment compares progressively stronger tuning variants on the same MixGraph-style RocksDB workload. It checks whether additional benchmark information and stricter candidate screening improve the best measured throughput while keeping invalid configuration behavior controlled.
 
 This experiment reports absolute best throughput, throughput normalized to the no-guidance ablation, mean valid throughput, p99 latency, memory use, and an invalid/error ratio derived from each method artifact.

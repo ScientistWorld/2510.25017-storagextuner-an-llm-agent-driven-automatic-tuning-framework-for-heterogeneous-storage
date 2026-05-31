@@ -3,4 +3,4 @@ action: done
 gpus: 0
 test: false
 milestone: secondary_claims
-notes: "Secondary-claim reproduction is packaged; regenerated artifact-only scores with full benefit and constraint metrics, and validation passes."
+notes: "Final verification passed at secondary_claims; fixed method-agnostic experiment wording and verified scoring/download/eval split."
