@@ -35,6 +35,7 @@
 - RocksDB readrandom now supports `core_claim_plus`: `storagextuner` MPG 1.1823, `llm_default` MPG 1.0820, `default_config` MPG 1.0, and token-weighted error rate 0.0 for all methods.
 - MixGraph ablation supports `secondary_claims` on robustness: `storagextuner` error ratio 0.0 versus 0.3333 for no/workload/hardware context variants and 0.1429 for static/dynamic insights. Throughput is mixed at this scale: full StorageXTuner is better than no-info but not the top ablation variant.
 - Current strict artifact validation passes after regenerating `scoring/scores.json` with the expanded constraint metrics.
+- Final packaging validation at 2026-05-31 10:22 UTC passed with `python validate.py --compare`, including artifact-only scoring, import separation, train/test independence, download-path checks, and method-key differentiation.
 
 ## Remaining
 
