@@ -69,7 +69,10 @@ docker_*.tar.xz
 trajectory/
 .empty_*/
 outputs/
+artifacts/
 logs/
+tmp/*
+!tmp/.gitkeep
 .venv/
 venv/
 env/
@@ -80,6 +83,7 @@ shared/
 
 # Credentials — never commit
 .git-credentials
+.git-shims/
 .env
 .envrc
 .claude/

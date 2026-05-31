@@ -1,21 +1,15 @@
 # Reproduction Milestones
 
-**Current: none**
-
-<!-- Milestone levels (update "Current" above as you progress):
-  none             — just started, no meaningful progress yet
-  method_runs      — the paper's method executes end-to-end without errors
-  core_claim       — minimum experiment supports the paper's central claim
-  core_claim_plus  — core claim reproduced on additional settings
-  secondary_claims — secondary results or contributions reproduced
-  majority         — more than half of reported results reproduced
-  near_complete    — most results reproduced, only minor gaps remain
-  full             — all reported results reproduced
--->
+**Current: method_runs**
 
 ## Progress Log
 
-<!-- Write your progress here -->
+### [2026-05-31 00:00] - none
+- Started reproduction work and read the StorageXTuner paper.
+- Identified the core method as a four-agent benchmark/extract/search/reflect loop with insight-guided tree exploration and validation.
+
+### [2026-05-31 00:30] - method_runs
+- Implemented the StorageXTuner computational loop with Executor, Extractor, Searcher, Reflector, tree nodes, STM/LTM insight memory, confidence updates, and configuration validation.
+- Ran a one-round smoke test on a real SQLite storage workload and observed a valid tuned configuration with improved throughput over the default.
 
 ## Stop Justification
-- Completed at milestone `none`.

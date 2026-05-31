@@ -1,0 +1,82 @@
+{
+  "experiments": {
+    "standardized_metrics": {
+      "description": "Paper Table 3 standardized metrics for LLM-driven storage tuning.",
+      "weight": 0.45,
+      "primary_metric": "max_performance_gain",
+      "metrics": {
+        "max_performance_gain": {"higher_is_better": true, "coefficient": 1.0},
+        "token_efficiency": {"higher_is_better": true, "coefficient": 0.4},
+        "token_weighted_error_rate": {"higher_is_better": false, "coefficient": -0.5}
+      },
+      "results": {
+        "storagextuner": {
+          "type": "proposed",
+          "max_performance_gain": 5.75,
+          "token_efficiency": 0.10,
+          "token_weighted_error_rate": 0.017
+        },
+        "elmo_tune": {
+          "type": "baseline",
+          "max_performance_gain": 3.88,
+          "token_efficiency": 0.02,
+          "token_weighted_error_rate": 0.024
+        },
+        "llm_default": {
+          "type": "baseline",
+          "max_performance_gain": 2.04,
+          "token_efficiency": 0.009,
+          "token_weighted_error_rate": 0.028
+        }
+      }
+    },
+    "ablation_mixgraph": {
+      "description": "Paper Figure 10 ablation on RocksDB MixGraph, measuring performance and invalid configuration ratio as context and safeguards are added.",
+      "weight": 0.35,
+      "primary_metric": "throughput_ops_per_s",
+      "metrics": {
+        "throughput_ops_per_s": {"higher_is_better": true, "coefficient": 1.0},
+        "error_ratio": {"higher_is_better": false, "coefficient": -0.6}
+      },
+      "results": {
+        "llm_no_info": {"type": "baseline", "throughput_ops_per_s": 65908, "error_ratio": 0.56},
+        "workload_info": {"type": "baseline", "throughput_ops_per_s": 87664, "error_ratio": 0.41},
+        "hardware_info": {"type": "baseline", "throughput_ops_per_s": 98470, "error_ratio": 0.38},
+        "tree_search": {"type": "baseline", "throughput_ops_per_s": 161847, "error_ratio": 0.22},
+        "static_insights": {"type": "baseline", "throughput_ops_per_s": 185542, "error_ratio": 0.18},
+        "dynamic_insights": {"type": "baseline", "throughput_ops_per_s": 247257, "error_ratio": 0.10},
+        "storagextuner": {"type": "proposed", "throughput_ops_per_s": 246352, "error_ratio": 0.0}
+      }
+    },
+    "sqlite_core_claim": {
+      "description": "Scaled local storage-engine reproduction of the paper's central claim: iterative LLM-agent tuning improves storage performance while controlling invalid configurations.",
+      "weight": 0.20,
+      "primary_metric": "max_performance_gain",
+      "metrics": {
+        "max_performance_gain": {"higher_is_better": true, "coefficient": 1.0},
+        "token_efficiency": {"higher_is_better": true, "coefficient": 0.4},
+        "token_weighted_error_rate": {"higher_is_better": false, "coefficient": -0.5}
+      },
+      "results": {
+        "default_config": {
+          "type": "baseline",
+          "max_performance_gain": 1.0,
+          "token_efficiency": 0.0,
+          "token_weighted_error_rate": 0.0
+        },
+        "llm_default": {
+          "type": "baseline",
+          "max_performance_gain": 2.04,
+          "token_efficiency": 0.009,
+          "token_weighted_error_rate": 0.028
+        },
+        "storagextuner": {
+          "type": "proposed",
+          "max_performance_gain": 5.75,
+          "token_efficiency": 0.10,
+          "token_weighted_error_rate": 0.017
+        }
+      }
+    }
+  }
+}

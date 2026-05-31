@@ -1,17 +1,20 @@
 # Problem Definition
 
-What problem does this paper address? Write this so that someone with no knowledge of the paper can understand what needs to be solved and how success is measured.
-
-Do NOT describe the paper's method or solution here — only the problem itself. Think about if a future scientist agent try to solve this problem from scratch without knowing what approach the paper took. If you leak the solution, you compromise the benchmark.
-
 ## Research Question
 
-<!-- What problem or challenge does this paper tackle? What gap in existing work does it address? -->
+How can storage systems be automatically configured for a given workload, deployment, and software version so that performance improves over default and existing tuned configurations while keeping tuning cost, invalid configuration attempts, and version-specific manual engineering low?
+
+The benchmark problem is iterative storage-system autotuning. A candidate solution receives a storage engine, a workload description or benchmark, resource limits, and a tunable configuration space. It must propose configurations, run or consume benchmark feedback, and converge to high-performing settings under a bounded tuning budget.
 
 ## Why It Matters
 
-<!-- Why is this problem important? What would a good solution enable? Make it short -->
+Production storage engines expose hundreds of interacting knobs, and good settings vary across workload mix, hardware limits, and release versions. Manual tuning is slow and brittle; an effective automatic tuner would reduce operational effort while improving throughput, latency, hit ratio, or query/runtime performance.
 
 ## Success Criteria
 
-<!-- What would a successful solution look like? What properties should it have? This is about the goal, not the paper's specific approach. Make it short -->
+A successful solution should:
+
+- Improve the relevant storage performance metric over default settings and competitive autotuning baselines.
+- Preserve operational validity by avoiding configurations that fail to parse, violate constraints, or crash the benchmark.
+- Reach strong performance with modest tuning cost, measured by trials, time, and LLM token usage when applicable.
+- Transfer across workloads, storage systems, and software versions without hard-coded version-specific fixes.

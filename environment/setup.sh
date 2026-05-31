@@ -16,4 +16,5 @@
 
 set -e
 
-# uv pip install --system <packages>
+# No third-party Python packages are required. The reproduction uses only the
+# Python standard library plus the system SQLite module.
