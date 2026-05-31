@@ -23,4 +23,4 @@
 - The full method kept token-weighted error rate at 0.0 on both local workloads.
 
 ## Stop Justification
-- Stopped at `core_claim_plus` because the portable core claim is reproduced on two real SQLite workloads, while the paper's broader system-specific majority results require unavailable or out-of-budget RocksDB, LevelDB, CacheLib, and MySQL benchmark infrastructure plus paid LLM APIs. The reusable gym is packaged with scripts, environment, scoring, baselines, and generated scores.
+- Completed at milestone `core_claim_plus`.
