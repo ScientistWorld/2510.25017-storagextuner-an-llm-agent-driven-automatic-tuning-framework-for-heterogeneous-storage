@@ -8,23 +8,24 @@
 - `python validate.py --reference-only` passes.
 - Continuation audit found no completed `scoring/scores.json`; the evaluator now fails fast when artifacts are missing instead of writing empty scores.
 - The CPU reproduction job completed successfully and `python validate.py --compare` passes on generated scores.
+- The expanded reproduction job completed successfully with workload-scoped artifacts for MixGraph-style and read-heavy SQLite workloads.
 
 ## Results
 
-- Core scaled MixGraph-style reproduction: default configuration reached 1.0x normalized gain, one-shot tuning reached 1.2613x, and the full StorageXTuner loop reached 1.7302x.
-- Constraint result for the core claim: the full method's token-weighted error rate was 0.0, and evaluation reads method artifacts rather than recomputing the search.
-- Ablation artifacts were generated for the MixGraph-style workload. Dynamic insights reached the highest raw throughput in this run, while the full method maintained zero invalid attempts.
+- Final MixGraph-style reproduction: default configuration reached 1.0x normalized gain, one-shot tuning reached 1.0x in the final run, and the full StorageXTuner loop reached 1.668x.
+- Read-heavy reproduction: default configuration reached 1.0x, one-shot tuning reached 1.2177x, and the full StorageXTuner loop reached 1.6527x.
+- Constraint result for the core claim: the full method's token-weighted error rate was 0.0 on both local workloads, and evaluation reads method artifacts rather than recomputing the search.
+- Ablation artifacts were generated for the MixGraph-style workload. Dynamic insights reached the highest raw throughput in the final run, while the full method maintained zero invalid attempts.
 
 ## Remaining
 
-- Run the expanded reproduction on a read-heavy workload to test `core_claim_plus`.
-- If the read-heavy run is weak, inspect the search trajectory and adjust scale/search budget without changing the StorageXTuner loop.
+- Higher milestones would require reproducing the paper's broader RocksDB, LevelDB, CacheLib, and MySQL experiments or a stronger ablation match where the full validated mode also has the best raw throughput.
 
 ## Issues
 
 - The paper's GitHub URL is currently unavailable.
 - Paid OpenAI APIs and full RocksDB/CacheLib/MySQL setups are not suitable for this autonomous compute environment, so the first reproduction uses a local SQLite storage-engine benchmark.
-- Scheduler log paths in the job notification were not mounted at the advertised absolute path, but the workspace contains job logs under `jobs/d9241ad6-103/` and the generated artifacts/scores are present.
+- Scheduler log paths in the first job notification were not mounted at the advertised absolute path, but the workspace contains job logs under `jobs/` and the generated artifacts/scores are present.
 
 ## Deviations from Paper
 
