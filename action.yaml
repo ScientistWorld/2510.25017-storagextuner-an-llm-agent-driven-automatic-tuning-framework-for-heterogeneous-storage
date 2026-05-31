@@ -1,6 +1,6 @@
 # This iteration runs the train/test evaluation split.
-action: submit
+action: done
 gpus: 0
 test: false
 milestone: secondary_claims
-notes: "Rerun CPU train/test scoring after switching ablation primary to no-guidance-normalized component gain and canonicalizing claim default fallback."
+notes: "Even/odd trajectory split; 71 train metrics and 71 test metrics; StorageXTuner train/test max gain readrandom 1.1823/1.1723, ablation component gain 1.0759/1.0582, mixgraph max gain 1.0/1.0 with mean proposal gain 0.9663/0.9591; no nulls."
