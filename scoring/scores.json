@@ -37,6 +37,38 @@
           "token_weighted_error_rate": 0.0
         }
       }
+    },
+    "ablation_mixgraph": {
+      "results": {
+        "llm_no_info": {
+          "throughput_ops_per_s": 129958.561,
+          "error_ratio": 0.333333
+        },
+        "workload_info": {
+          "throughput_ops_per_s": 139366.599,
+          "error_ratio": 0.333333
+        },
+        "hardware_info": {
+          "throughput_ops_per_s": 139118.098,
+          "error_ratio": 0.333333
+        },
+        "tree_search": {
+          "throughput_ops_per_s": 136031.946,
+          "error_ratio": 0.0
+        },
+        "static_insights": {
+          "throughput_ops_per_s": 131737.262,
+          "error_ratio": 0.142857
+        },
+        "dynamic_insights": {
+          "throughput_ops_per_s": 134344.412,
+          "error_ratio": 0.142857
+        },
+        "storagextuner": {
+          "throughput_ops_per_s": 137524.55,
+          "error_ratio": 0.0
+        }
+      }
     }
   }
 }
