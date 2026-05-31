@@ -10,6 +10,7 @@
 - The CPU reproduction job completed successfully and `python validate.py --compare` passes on generated scores.
 - The expanded reproduction job completed successfully with workload-scoped artifacts for MixGraph-style and read-heavy SQLite workloads.
 - After validation review, `scores.json` now reports only the two packaged SQLite reproduction experiments. Paper-scale standardized and RocksDB ablation entries remain in `reference.json` for context, but are not scored as reproduced SQLite results.
+- The highest honest milestone is `core_claim_plus`: the core claim holds on the MixGraph-style workload and an additional read-heavy workload.
 
 ## Results
 
@@ -22,6 +23,7 @@
 
 - Higher milestones would require reproducing the paper's broader RocksDB, LevelDB, CacheLib, and MySQL experiments or a stronger ablation match where the full validated mode also has the best raw throughput.
 - The paper-scale standardized and ablation tables are documented but not claimed as reproduced scores in this packaged gym.
+- The scaled MixGraph ablation artifacts are retained under `artifacts/`, but they are not included in `scores.json` because dynamic insights achieved higher raw throughput than the fully validated mode in the final run.
 
 ## Issues
 
