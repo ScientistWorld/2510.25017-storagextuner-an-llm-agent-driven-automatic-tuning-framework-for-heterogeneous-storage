@@ -3,4 +3,4 @@ action: submit
 gpus: 0
 test: false
 milestone: secondary_claims
-notes: "Rerun CPU post-hoc train/test scoring after replacing ablation absolute throughput metrics with normalized gain/latency/memory ratios."
+notes: "Rerun CPU train/test scoring after switching ablation primary to no-guidance-normalized component gain and canonicalizing claim default fallback."

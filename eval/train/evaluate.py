@@ -134,10 +134,10 @@ def mean_valid_gain(candidates: list[tuple[int, dict]], default_tp: float) -> fl
     return sum(throughput(digest) / default_tp for digest in valid) / len(valid)
 
 
-def summarize_method(result: dict, canonical_default_tp: float | None = None) -> dict:
-    default = result.get("default_digest") or {}
-    internal_default_tp = throughput(default)
-    default_tp = canonical_default_tp if canonical_default_tp and canonical_default_tp > 0 else internal_default_tp
+def summarize_method(result: dict, canonical_default: dict | None = None) -> dict:
+    internal_default = result.get("default_digest") or {}
+    default = canonical_default if canonical_default else internal_default
+    default_tp = throughput(default)
     default_p99 = p99_latency(default)
     default_memory = memory_used(default)
     candidates, real_trajectory = trajectory_candidates(result)
@@ -165,9 +165,20 @@ def summarize_method(result: dict, canonical_default_tp: float | None = None) ->
     }
 
 
-def summarize_ablation(result: dict) -> dict:
+def ablation_best_throughput(result: dict | None) -> float:
+    if not result:
+        return 0.0
+    default = result.get("default_digest") or {}
+    candidates, _real_trajectory = trajectory_candidates(result)
+    selected = select_train(candidates)
+    best = best_or_default(best_digest(selected), default)
+    return throughput(best)
+
+
+def summarize_ablation(result: dict, baseline_tp: float | None = None) -> dict:
     default = result.get("default_digest") or {}
     default_tp = throughput(default)
+    component_denominator = baseline_tp if baseline_tp and baseline_tp > 0 else default_tp
     default_p99 = p99_latency(default)
     default_memory = memory_used(default)
     candidates, real_trajectory = trajectory_candidates(result)
@@ -185,8 +196,8 @@ def summarize_ablation(result: dict) -> dict:
         attempted = 1.0
 
     return {
-        "max_performance_gain": round(best_tp / default_tp, 4) if default_tp > 0 else 0.0,
-        "mean_valid_performance_gain": round(mean_valid_gain(selected, default_tp), 4),
+        "component_performance_gain": round(best_tp / component_denominator, 4) if component_denominator > 0 else 0.0,
+        "mean_valid_component_gain": round(mean_valid_gain(selected, component_denominator), 4),
         "p99_latency_gain": round(default_p99 / best_p99, 4) if default_p99 > 0 and best_p99 > 0 else 0.0,
         "memory_over_default": round(best_memory / default_memory, 4) if default_memory > 0 and best_memory > 0 else 0.0,
         "error_ratio": round(invalid_attempts / attempted, 6),
@@ -207,23 +218,24 @@ def main() -> None:
     for target, exp_name in TARGETS.items():
         target_results = by_target.get(target, {})
         default_result = target_results.get("default_config")
-        canonical_default_tp = None
+        canonical_default = None
         if default_result:
-            canonical_default_tp = throughput(default_result.get("best_digest") or {})
+            canonical_default = default_result.get("best_digest") or default_result.get("default_digest") or {}
         for mode in target_modes(target_results):
             name = target_method_name(mode)
             result = target_results.get(mode)
             if result:
-                scores[exp_name]["results"][name] = summarize_method(result, canonical_default_tp)
+                scores[exp_name]["results"][name] = summarize_method(result, canonical_default)
             elif mode in REQUIRED_TARGET_MODES and not args.allow_partial:
                 missing.append(f"{target[0]}/{target[1]}:{mode}")
 
     mixgraph_results = by_target.get(("rocksdb", "mixgraph"), {})
+    ablation_baseline_tp = ablation_best_throughput(mixgraph_results.get("no_info"))
     ablation_scores = {}
     for mode, name in ABLATION_MODE_TO_METHOD.items():
         result = mixgraph_results.get(mode)
         if result:
-            ablation_scores[ablation_method_name(mode)] = summarize_ablation(result)
+            ablation_scores[ablation_method_name(mode)] = summarize_ablation(result, ablation_baseline_tp)
         elif not args.allow_partial:
             missing.append(f"rocksdb/mixgraph:{mode}")
     if ablation_scores:
