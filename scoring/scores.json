@@ -1,39 +1,10 @@
 {
   "experiments": {
-    "sqlite_core_claim": {
+    "rocksdb_mixgraph_claim": {
       "results": {
         "default_config": {
           "max_performance_gain": 1.0,
           "token_efficiency": 0.0,
-          "token_weighted_error_rate": 0.0
-        },
-        "llm_default": {
-          "max_performance_gain": 1.0948,
-          "token_efficiency": 0.03326,
-          "token_weighted_error_rate": 0.0
-        },
-        "storagextuner": {
-          "max_performance_gain": 1.7008,
-          "token_efficiency": 0.193696,
-          "token_weighted_error_rate": 0.0
-        }
-      }
-    },
-    "sqlite_readrandom_claim": {
-      "results": {
-        "default_config": {
-          "max_performance_gain": 1.0,
-          "token_efficiency": 0.0,
-          "token_weighted_error_rate": 0.0
-        },
-        "llm_default": {
-          "max_performance_gain": 1.0,
-          "token_efficiency": 0.0,
-          "token_weighted_error_rate": 0.0
-        },
-        "storagextuner": {
-          "max_performance_gain": 1.232,
-          "token_efficiency": 0.063661,
           "token_weighted_error_rate": 0.0
         }
       }
