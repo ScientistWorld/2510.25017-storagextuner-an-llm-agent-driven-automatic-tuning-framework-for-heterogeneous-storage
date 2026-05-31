@@ -69,6 +69,20 @@
           "error_ratio": 0.0
         }
       }
+    },
+    "standardized_metrics": {
+      "results": {
+        "llm_default": {
+          "max_performance_gain": 1.0671,
+          "token_efficiency": 0.015193,
+          "token_weighted_error_rate": 0.0
+        },
+        "storagextuner": {
+          "max_performance_gain": 1.137,
+          "token_efficiency": 0.00888,
+          "token_weighted_error_rate": 0.0
+        }
+      }
     }
   }
 }

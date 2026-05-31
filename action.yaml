@@ -1,8 +1,6 @@
 # IMPORTANT: Once you set action to 'submit' or 'done', STOP immediately.
 # Do NOT sleep, poll, or wait for jobs. The system reads this file
 # only after your turn ends. Sleeping blocks the entire pipeline.
-action: submit
-gpus: 0
-test: false
-milestone: core_claim_plus
-notes: "Run the missing MixGraph component ablations with the artifact-only ablation scorer; existing core-claim artifacts remain in place for strict comparison."
+action: done
+milestone: secondary_claims
+notes: "Core claim reproduced on two RocksDB workloads; MixGraph component ablations and standardized aggregate metrics are scored from artifacts. Higher milestones would require more storage systems or paper-scale runs."

@@ -1,6 +1,6 @@
 # Reproduction Milestones
 
-**Current: core_claim_plus**
+**Current: secondary_claims**
 
 ## Progress Log
 
@@ -45,5 +45,10 @@
 - Strict scores now show `storagextuner` beating default and one-shot LLM tuning on both RocksDB MixGraph and readrandom, with zero token-weighted error rate.
 - Added an artifact-based MixGraph ablation evaluator and queued a secondary-claim job for the paper's component ablation.
 
+### [2026-05-31 10:03] - secondary_claims
+- Job `1802d094-888` completed the MixGraph component ablation artifacts and strict validation passed.
+- `ablation_mixgraph` now scores all paper component variants from artifacts; the full method preserves zero invalid/error ratio and improves over the no-info baseline, although throughput is not monotonic across every ablation variant at this scaled workload size.
+- Added `standardized_metrics` as an aggregate artifact-derived score over the reproduced RocksDB workloads.
+
 ## Stop Justification
-- Not stopped. The current submission is extending the validated RocksDB local-LLM path to the MixGraph ablation experiment.
+- Stopping at `secondary_claims`: the reusable environment now covers the core claim, an additional workload, component ablations, and standardized aggregate scoring. Higher milestones would require implementing additional storage systems or substantially larger paper-scale experiments.
