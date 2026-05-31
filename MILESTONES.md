@@ -15,5 +15,10 @@
 - Downloaded Qwen2.5-0.5B-Instruct into `data/downloads/` and updated `scripts/download.sh` plus `environment/setup.sh` for reproducible rebuilds.
 - The local LLM path is queued for compute-node validation; higher milestones should only be restored after that job completes successfully.
 
+### [2026-05-31 08:20] - method_runs
+- Continuation audit found the previous scored path was still a SQLite proxy and the artifacts were heuristic, not local-LLM driven.
+- Added a scaled RocksDB benchmark path using real RocksDB operations and switched submitted reproduction scripts to target RocksDB MixGraph-style and read-heavy workloads.
+- Strengthened evaluation to recompute metrics from raw artifacts and fail when required RocksDB workloads or methods are missing.
+
 ## Stop Justification
-- Not stopped. The current submission is validating the local LLM-backed StorageXTuner path.
+- Not stopped. The current submission is validating the local LLM-backed StorageXTuner path on real RocksDB artifacts.

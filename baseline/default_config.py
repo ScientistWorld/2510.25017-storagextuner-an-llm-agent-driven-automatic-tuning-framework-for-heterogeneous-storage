@@ -8,20 +8,26 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from data.sqlite_benchmark import DEFAULT_CONFIG, Resources, WORKLOADS, benchmark
+from data.benchmark_profiles import get_profile
 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--workload", default="mixgraph", choices=sorted(WORKLOADS))
+    parser.add_argument("--engine", default="rocksdb", choices=["sqlite", "rocksdb"])
+    parser.add_argument("--workload", default="mixgraph")
     parser.add_argument("--output-dir", type=Path, required=True)
     args = parser.parse_args()
+    profile = get_profile(args.engine)
+    if args.workload not in profile.workloads:
+        raise SystemExit(f"unknown workload {args.workload!r} for engine {args.engine!r}")
     args.output_dir.mkdir(parents=True, exist_ok=True)
-    digest = benchmark(DEFAULT_CONFIG, WORKLOADS[args.workload], args.output_dir)
+    default_config = profile.normalize_config(profile.default_config)
+    digest = profile.benchmark(default_config, profile.workloads[args.workload], args.output_dir)
     result = {
         "mode": "default_config",
+        "engine": args.engine,
         "workload": args.workload,
-        "best_config": DEFAULT_CONFIG,
+        "best_config": default_config,
         "best_digest": digest,
         "default_digest": digest,
         "tokens": 0,

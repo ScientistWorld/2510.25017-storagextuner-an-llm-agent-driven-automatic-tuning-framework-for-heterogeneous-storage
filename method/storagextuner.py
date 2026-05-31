@@ -21,7 +21,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from data.sqlite_benchmark import CONFIG_SPACE, DEFAULT_CONFIG, Resources, WORKLOADS, normalize_config, validate_config
+from data.benchmark_profiles import BenchmarkProfile, get_profile
 
 
 def token_estimate(text: str) -> int:
@@ -57,6 +57,7 @@ class LocalLLMAgent:
         self.call_index = 0
         self.successes = 0
         self.failures = 0
+        self.tokens = 0
         self._tokenizer = None
         self._model = None
         self._torch = None
@@ -99,6 +100,7 @@ class LocalLLMAgent:
         text = self._tokenizer.decode(generated, skip_special_tokens=True)
         parsed = extract_json_object(text)
         tokens = int(inputs["input_ids"].shape[1] + generated.shape[0])
+        self.tokens += tokens
         ok = parsed is not None
         self.successes += int(ok)
         self.failures += int(not ok)
@@ -135,8 +137,9 @@ class Node:
 
 
 class Executor:
-    def __init__(self, run_dir: Path, workload: str):
+    def __init__(self, run_dir: Path, profile: BenchmarkProfile, workload: str):
         self.run_dir = run_dir
+        self.profile = profile
         self.workload = workload
 
     def run(self, node: Node) -> Path:
@@ -148,7 +151,7 @@ class Executor:
         subprocess.run(
             [
                 sys.executable,
-                str(ROOT / "data" / "sqlite_benchmark.py"),
+                str(self.profile.script),
                 "--config",
                 str(config_path),
                 "--workload",
@@ -162,14 +165,29 @@ class Executor:
 
 
 class Extractor:
-    def __init__(self):
+    def __init__(self, llm: LocalLLMAgent | None = None):
+        self.llm = llm
+        self.generated = False
         self.generated_parser_source = (
             "Read JSON benchmark output, extract throughput, p99 latency, resource "
             "utilization, validity, and a short qualitative summary."
         )
 
     def parse(self, raw_path: Path) -> dict:
-        raw = json.loads(raw_path.read_text())
+        raw_text = raw_path.read_text()
+        if self.llm is not None and not self.generated:
+            prompt = (
+                "Generate a compact JSON parser plan for this storage benchmark output. "
+                "Return JSON only with keys 'fields' and 'checks'. The parser must extract "
+                "throughput_ops_per_s, p99_latency_us, cpu_util, io_util, memory_used_mb, "
+                "valid, errors, and a short summary.\n"
+                f"Sample output:\n{raw_text[:4000]}"
+            )
+            record = self.llm.generate_json("extractor_parser", prompt, max_new_tokens=180)
+            if record.get("parsed"):
+                self.generated_parser_source = json.dumps(record["parsed"], sort_keys=True)
+            self.generated = True
+        raw = json.loads(raw_text)
         metrics = raw["metrics"]
         digest = {
             "throughput_ops_per_s": float(metrics["throughput_ops_per_s"]),
@@ -195,7 +213,8 @@ class Extractor:
 
 
 class Reflector:
-    def __init__(self, top_k: int, static: bool = False, llm: LocalLLMAgent | None = None):
+    def __init__(self, profile: BenchmarkProfile, top_k: int, static: bool = False, llm: LocalLLMAgent | None = None):
+        self.profile = profile
         self.top_k = top_k
         self.llm = llm
         self.stm: list[Insight] = []
@@ -233,7 +252,7 @@ class Reflector:
                 continue
             for param, value in node.config.items():
                 old = parent.config.get(param)
-                if old == value or param not in {"cache_size_pages", "page_size", "wal_autocheckpoint", "mmap_size_mb"}:
+                if old == value or not isinstance(old, int) or not isinstance(value, int):
                     continue
                 direction = "up" if value > old else "down"
                 good = gain > 0
@@ -278,7 +297,8 @@ class Reflector:
             "Infer reusable tuning insights from these benchmarked storage configurations. "
             "Return JSON with key 'insights', a list of objects with text, parameter, "
             "direction ('up' or 'down'), and confidence between 0.4 and 0.9. "
-            "Use only parameters present in the configs.\n"
+            "Use only parameters present in the config_space.\n"
+            f"Config space:\n{json.dumps(self.profile.config_space, indent=2)}\n"
             f"Nodes:\n{json.dumps(compact_nodes, indent=2)}"
         )
         record = self.llm.generate_json("reflector", prompt, max_new_tokens=240)
@@ -286,7 +306,7 @@ class Reflector:
         for item in parsed.get("insights", [])[:4]:
             try:
                 parameter = str(item["parameter"])
-                if parameter not in CONFIG_SPACE:
+                if parameter not in self.profile.config_space:
                     continue
                 direction = str(item.get("direction", "up")).lower()
                 if direction not in {"up", "down"}:
@@ -322,20 +342,31 @@ class Reflector:
 
 
 class Searcher:
-    def __init__(self, branch_factor: int, use_tree: bool, use_dynamic: bool, validation: bool, llm: LocalLLMAgent | None = None):
+    def __init__(
+        self,
+        profile: BenchmarkProfile,
+        branch_factor: int,
+        use_tree: bool,
+        use_dynamic: bool,
+        validation: bool,
+        llm: LocalLLMAgent | None = None,
+        strict_llm: bool = False,
+    ):
+        self.profile = profile
         self.branch_factor = branch_factor
         self.use_tree = use_tree
         self.use_dynamic = use_dynamic
         self.validation = validation
         self.llm = llm
-        self.resources = Resources()
+        self.strict_llm = strict_llm
+        self.resources = profile.resources_factory()
         self.invalid_proposals = 0
         self.repaired_proposals = 0
         self.llm_fallbacks = 0
         self.tokens = 0
 
     def propose(self, current: Node, insights: list[Insight], mode: str) -> list[Node]:
-        prompt = json.dumps({"node": current.config, "digest": current.digest, "insights": [i.text for i in insights], "mode": mode, "config_space": CONFIG_SPACE})
+        prompt = json.dumps({"node": current.config, "digest": current.digest, "insights": [i.text for i in insights], "mode": mode, "config_space": self.profile.config_space})
         proposed_configs = self._llm_candidate_configs(prompt) if self.llm is not None else []
         if self.llm is None:
             self.tokens += token_estimate(prompt) + 220
@@ -361,6 +392,8 @@ class Searcher:
             selected = self._llm_select(valid)
             if selected is not None:
                 return selected
+            if self.strict_llm:
+                raise RuntimeError("strict LLM mode could not select a child node")
         else:
             self.tokens += token_estimate(json.dumps([{"config": n.config, "digest": n.digest} for n in nodes])) + 140
         if self.use_tree:
@@ -383,11 +416,13 @@ class Searcher:
         for item in parsed.get("candidates", [])[: self.branch_factor]:
             if isinstance(item, dict):
                 try:
-                    configs.append(normalize_config(item))
+                    configs.append(self.profile.normalize_config(item))
                 except (TypeError, ValueError):
                     self.invalid_proposals += 1
         if not configs:
             self.llm_fallbacks += 1
+            if self.strict_llm:
+                raise RuntimeError("strict LLM mode did not produce any valid candidate configurations")
         return configs
 
     def _llm_select(self, valid: list[Node]) -> Node | None:
@@ -417,11 +452,11 @@ class Searcher:
 
     def _candidate_node(self, current: Node, config: dict, idx: int) -> Node:
         try:
-            cand = normalize_config(config)
+            cand = self.profile.normalize_config(config)
         except (TypeError, ValueError):
             self.invalid_proposals += 1
-            cand = normalize_config(current.config)
-        ok, _ = validate_config(cand, self.resources)
+            cand = self.profile.normalize_config(current.config)
+        ok, _ = self.profile.validate_config(cand, self.resources)
         if self.validation and not ok:
             self.invalid_proposals += 1
             self.repaired_proposals += 1
@@ -431,9 +466,9 @@ class Searcher:
         return Node(self._node_id(cand, current.depth + 1, idx), current.node_id, cand, depth=current.depth + 1)
 
     def _edit(self, config: dict, knob: str, insights: list[Insight], offset: int) -> dict:
-        c = normalize_config(config)
+        c = self.profile.normalize_config(config)
         direction = next((i.direction for i in insights if i.parameter == knob), "up")
-        values = CONFIG_SPACE.get(knob)
+        values = self.profile.config_space.get(knob)
         if values is None:
             return c
         idx = values.index(c[knob])
@@ -446,19 +481,36 @@ class Searcher:
         return c
 
     def _repair(self, config: dict) -> dict:
-        c = normalize_config(config)
-        while c["cache_size_pages"] * c["page_size"] / (1024 * 1024) + c["mmap_size_mb"] + 96 > self.resources.memory_mb:
-            if c["mmap_size_mb"] > 0:
-                c["mmap_size_mb"] = CONFIG_SPACE["mmap_size_mb"][max(0, CONFIG_SPACE["mmap_size_mb"].index(c["mmap_size_mb"]) - 1)]
-            elif c["cache_size_pages"] > 1000:
-                c["cache_size_pages"] = CONFIG_SPACE["cache_size_pages"][CONFIG_SPACE["cache_size_pages"].index(c["cache_size_pages"]) - 1]
+        c = self.profile.normalize_config(config)
+        for _ in range(16):
+            ok, _ = self.profile.validate_config(c, self.resources)
+            if ok:
+                return c
+            if "mmap_size_mb" in c and c["mmap_size_mb"] > min(self.profile.config_space["mmap_size_mb"]):
+                c["mmap_size_mb"] = self._lower_value("mmap_size_mb", c["mmap_size_mb"])
+            elif "block_cache_mb" in c and c["block_cache_mb"] > min(self.profile.config_space["block_cache_mb"]):
+                c["block_cache_mb"] = self._lower_value("block_cache_mb", c["block_cache_mb"])
+            elif "write_buffer_size_mb" in c and c["write_buffer_size_mb"] > min(self.profile.config_space["write_buffer_size_mb"]):
+                c["write_buffer_size_mb"] = self._lower_value("write_buffer_size_mb", c["write_buffer_size_mb"])
+            elif "max_write_buffer_number" in c and c["max_write_buffer_number"] > min(self.profile.config_space["max_write_buffer_number"]):
+                c["max_write_buffer_number"] = self._lower_value("max_write_buffer_number", c["max_write_buffer_number"])
+            elif "cache_size_pages" in c and c["cache_size_pages"] > min(self.profile.config_space["cache_size_pages"]):
+                c["cache_size_pages"] = self._lower_value("cache_size_pages", c["cache_size_pages"])
+            elif c.get("max_background_jobs", 1) > 2:
+                c["max_background_jobs"] = self._lower_value("max_background_jobs", c["max_background_jobs"])
+            elif c.get("compression") == "zstd":
+                c["compression"] = "lz4"
             else:
                 break
-        if c["journal_mode"] == "MEMORY" and c["synchronous"] == "OFF":
+        if c.get("journal_mode") == "MEMORY" and c.get("synchronous") == "OFF":
             c["synchronous"] = "NORMAL"
-        if c["page_size"] == 16384 and c["cache_size_pages"] >= 24000:
+        if c.get("page_size") == 16384 and c.get("cache_size_pages", 0) >= 24000:
             c["cache_size_pages"] = 16000
         return c
+
+    def _lower_value(self, key: str, value):
+        values = self.profile.config_space[key]
+        return values[max(0, values.index(value) - 1)]
 
     @staticmethod
     def _node_id(config: dict, depth: int, idx: int) -> str:
@@ -480,17 +532,21 @@ def mode_settings(mode: str) -> dict:
     return settings[mode]
 
 
-def run_tuner(mode: str, workload: str, rounds: int, output_dir: Path, llm_backend: str, llm_model_dir: Path, require_llm_success: bool) -> dict:
+def run_tuner(engine: str, mode: str, workload: str, rounds: int, output_dir: Path, llm_backend: str, llm_model_dir: Path, require_llm_success: bool) -> dict:
     if output_dir.exists():
         shutil.rmtree(output_dir)
     output_dir.mkdir(parents=True)
+    profile = get_profile(engine)
+    if workload not in profile.workloads:
+        raise ValueError(f"unknown workload {workload!r} for engine {engine!r}")
     settings = mode_settings(mode)
     llm = LocalLLMAgent(llm_model_dir, output_dir / "llm_calls") if llm_backend == "local" else None
-    executor = Executor(output_dir, workload)
-    extractor = Extractor()
-    reflector = Reflector(top_k=settings["top_k"], static=settings["static"], llm=llm)
-    searcher = Searcher(settings["branch"], settings["tree"], settings["dynamic"], settings["validation"], llm=llm)
-    root = Node("root", None, normalize_config(DEFAULT_CONFIG), depth=0)
+    executor = Executor(output_dir, profile, workload)
+    extractor = Extractor(llm=llm)
+    reflector = Reflector(profile, top_k=settings["top_k"], static=settings["static"], llm=llm)
+    strict_llm = llm is not None and require_llm_success
+    searcher = Searcher(profile, settings["branch"], settings["tree"], settings["dynamic"], settings["validation"], llm=llm, strict_llm=strict_llm)
+    root = Node("root", None, profile.normalize_config(profile.default_config), depth=0)
     raw = executor.run(root)
     root.digest = extractor.parse(raw)
     all_nodes = [root]
@@ -516,8 +572,10 @@ def run_tuner(mode: str, workload: str, rounds: int, output_dir: Path, llm_backe
     default_tp = root.digest["throughput_ops_per_s"]
     peak_tp = best.digest["throughput_ops_per_s"]
     executed_invalid = sum(1 for node in all_nodes if node.digest and not node.digest["valid"])
+    total_tokens = llm.tokens if llm is not None else searcher.tokens
     result = {
         "mode": mode,
+        "engine": engine,
         "workload": workload,
         "rounds": rounds,
         "nodes": [node.__dict__ for node in all_nodes],
@@ -525,7 +583,8 @@ def run_tuner(mode: str, workload: str, rounds: int, output_dir: Path, llm_backe
         "best_config": best.config,
         "best_digest": best.digest,
         "default_digest": root.digest,
-        "tokens": searcher.tokens,
+        "tokens": total_tokens,
+        "extractor_parser_source": extractor.generated_parser_source,
         "invalid_attempts": executed_invalid,
         "invalid_proposals": searcher.invalid_proposals,
         "repaired_proposals": searcher.repaired_proposals,
@@ -535,8 +594,8 @@ def run_tuner(mode: str, workload: str, rounds: int, output_dir: Path, llm_backe
         "llm_failures": llm.failures if llm is not None else 0,
         "llm_fallbacks": searcher.llm_fallbacks,
         "max_performance_gain": round(peak_tp / default_tp, 4),
-        "token_efficiency": round(((peak_tp / default_tp) - 1.0) / max(1, searcher.tokens / 1000), 6),
-        "token_weighted_error_rate": round(executed_invalid / max(1, searcher.tokens / 1000), 6),
+        "token_efficiency": round(((peak_tp / default_tp) - 1.0) / max(1, total_tokens / 1000), 6),
+        "token_weighted_error_rate": round(executed_invalid / max(1, total_tokens / 1000), 6),
         "insights": reflector.to_json(),
     }
     if require_llm_success and llm is not None and llm.successes == 0:
@@ -550,14 +609,15 @@ def main() -> None:
     parser.add_argument("--mode", choices=list(mode_settings("__dummy__").keys()) if False else [
         "no_info", "workload_info", "hardware_info", "tree_search", "static_insights", "dynamic_insights", "full", "llm_default"
     ], default="full")
-    parser.add_argument("--workload", choices=sorted(WORKLOADS), default="mixgraph")
+    parser.add_argument("--engine", choices=["sqlite", "rocksdb"], default="rocksdb")
+    parser.add_argument("--workload", default="mixgraph")
     parser.add_argument("--rounds", type=int, default=6)
     parser.add_argument("--output-dir", type=Path, required=True)
     parser.add_argument("--llm-backend", choices=["heuristic", "local"], default=os.environ.get("STORAGEXTUNER_LLM_BACKEND", "heuristic"))
     parser.add_argument("--llm-model-dir", type=Path, default=Path(os.environ.get("STORAGEXTUNER_LLM_MODEL_DIR", "data/downloads/Qwen2.5-0.5B-Instruct")))
     parser.add_argument("--allow-no-llm-json", action="store_true")
     args = parser.parse_args()
-    run_tuner(args.mode, args.workload, args.rounds, args.output_dir, args.llm_backend, args.llm_model_dir, not args.allow_no_llm_json)
+    run_tuner(args.engine, args.mode, args.workload, args.rounds, args.output_dir, args.llm_backend, args.llm_model_dir, not args.allow_no_llm_json)
 
 
 if __name__ == "__main__":

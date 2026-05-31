@@ -11,9 +11,9 @@ MODE_TO_METHOD = {
     "full": "storagextuner",
 }
 
-WORKLOAD_TO_CORE_EXPERIMENT = {
-    "mixgraph": "sqlite_core_claim",
-    "readrandom": "sqlite_readrandom_claim",
+TARGETS = {
+    ("rocksdb", "mixgraph"): "rocksdb_mixgraph_claim",
+    ("rocksdb", "readrandom"): "rocksdb_readrandom_claim",
 }
 
 
@@ -24,23 +24,35 @@ def load_result(path: Path) -> dict | None:
 
 
 def summarize_method(result: dict) -> dict:
+    default = result.get("default_digest") or {}
+    best = result.get("best_digest") or {}
+    default_tp = float(default.get("throughput_ops_per_s", 0.0))
+    best_tp = float(best.get("throughput_ops_per_s", 0.0))
+    tokens = int(result.get("tokens", 0))
+    nodes = result.get("nodes") or []
+    invalid_attempts = sum(1 for node in nodes if node.get("digest") and not node["digest"].get("valid", False))
+    if not nodes:
+        invalid_attempts = int(result.get("invalid_attempts", 0))
+    gain = best_tp / default_tp if default_tp > 0 else 0.0
+    token_units = max(1.0, tokens / 1000.0)
     return {
-        "max_performance_gain": round(float(result.get("max_performance_gain", 1.0)), 4),
-        "token_efficiency": round(float(result.get("token_efficiency", 0.0)), 6),
-        "token_weighted_error_rate": round(float(result.get("token_weighted_error_rate", 0.0)), 6)
+        "max_performance_gain": round(gain, 4),
+        "token_efficiency": round((gain - 1.0) / token_units, 6) if tokens > 0 else 0.0,
+        "token_weighted_error_rate": round(invalid_attempts / token_units, 6) if tokens > 0 else 0.0,
     }
 
 
-def collect_results(artifacts: Path) -> dict[str, dict[str, dict]]:
-    """Return workload -> mode -> result for both legacy and workload-scoped layouts."""
-    collected: dict[str, dict[str, dict]] = {}
+def collect_results(artifacts: Path) -> dict[tuple[str, str], dict[str, dict]]:
+    """Return (engine, workload) -> mode -> result."""
+    collected: dict[tuple[str, str], dict[str, dict]] = {}
     for result_path in sorted(artifacts.rglob("result.json")):
         result = load_result(result_path)
         if not result:
             continue
+        engine = str(result.get("engine") or result_path.parent.parent.parent.name)
         workload = str(result.get("workload", "mixgraph"))
         mode = str(result.get("mode", result_path.parent.name))
-        collected.setdefault(workload, {})[mode] = result
+        collected.setdefault((engine, workload), {})[mode] = result
     return collected
 
 
@@ -48,18 +60,24 @@ def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--artifacts", type=Path, default=Path("artifacts"))
     parser.add_argument("--output", type=Path, default=Path("scoring/scores.json"))
+    parser.add_argument("--allow-partial", action="store_true")
     args = parser.parse_args()
 
-    scores = {exp_name: {"results": {}} for exp_name in WORKLOAD_TO_CORE_EXPERIMENT.values()}
+    scores = {exp_name: {"results": {}} for exp_name in TARGETS.values()}
 
-    by_workload = collect_results(args.artifacts)
-    for workload, exp_name in WORKLOAD_TO_CORE_EXPERIMENT.items():
+    by_target = collect_results(args.artifacts)
+    missing: list[str] = []
+    for target, exp_name in TARGETS.items():
         for mode, method_name in MODE_TO_METHOD.items():
-            result = by_workload.get(workload, {}).get(mode)
+            result = by_target.get(target, {}).get(mode)
             if result:
                 scores[exp_name]["results"][method_name] = summarize_method(result)
+            elif not args.allow_partial:
+                missing.append(f"{target[0]}/{target[1]}:{mode}")
 
     scores = {k: v for k, v in scores.items() if v["results"]}
+    if missing:
+        raise SystemExit("missing required result artifacts: " + ", ".join(missing))
     if not scores:
         raise SystemExit(f"no evaluable result artifacts found under {args.artifacts}")
     args.output.parent.mkdir(parents=True, exist_ok=True)

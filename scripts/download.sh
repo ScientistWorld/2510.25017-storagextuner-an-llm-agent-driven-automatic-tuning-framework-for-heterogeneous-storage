@@ -4,7 +4,7 @@
 # Estimated total download size: 0.95 GB
 # Estimated disk usage after extraction: 0.95 GB
 #
-# This reproduction uses generated SQLite workloads plus a local open-weight
+# This reproduction uses generated RocksDB workloads plus a local open-weight
 # instruction model for the LLM-agent roles. Compute nodes have no internet, so
 # run this script before submitting jobs on a fresh clone.
 

@@ -48,8 +48,8 @@
         "storagextuner": {"type": "proposed", "throughput_ops_per_s": 246352, "error_ratio": 0.0}
       }
     },
-    "sqlite_core_claim": {
-      "description": "Scaled local storage-engine reproduction of the paper's central claim on the packaged MixGraph-style SQLite workload.",
+    "rocksdb_mixgraph_claim": {
+      "description": "Scaled RocksDB reproduction of the paper's central claim on the packaged MixGraph-style workload.",
       "weight": 0.10,
       "primary_metric": "max_performance_gain",
       "metrics": {
@@ -78,8 +78,8 @@
         }
       }
     },
-    "sqlite_readrandom_claim": {
-      "description": "Scaled local storage-engine reproduction on the packaged read-heavy SQLite workload.",
+    "rocksdb_readrandom_claim": {
+      "description": "Scaled RocksDB reproduction on the packaged read-heavy workload.",
       "weight": 0.10,
       "primary_metric": "max_performance_gain",
       "metrics": {

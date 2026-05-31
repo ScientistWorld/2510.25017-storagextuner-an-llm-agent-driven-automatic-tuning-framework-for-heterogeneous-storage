@@ -10,7 +10,7 @@ The paper contributes a closed-loop, feedback-driven LLM-agent tuning workflow f
 
 ## Approach Scope
 
-Scientists may improve how candidates are proposed, how prior trials are summarized, how tuning knowledge is retrieved or scored, how invalid configurations are repaired, or how exploration balances breadth and depth. They may also replace the local reasoning stub with another local, reproducible reasoning model if all artifacts are available before job submission.
+Scientists may improve how candidates are proposed, how prior trials are summarized, how tuning knowledge is retrieved or scored, how invalid configurations are repaired, or how exploration balances breadth and depth. They may also replace the packaged local reasoning model with another local, reproducible reasoning model if all artifacts are available before job submission.
 
 ## Out of Bounds
 

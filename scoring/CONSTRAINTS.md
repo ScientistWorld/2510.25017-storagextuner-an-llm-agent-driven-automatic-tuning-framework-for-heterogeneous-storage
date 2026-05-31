@@ -2,7 +2,7 @@
 
 ## Storage Engine and Workloads
 
-Use the provided SQLite benchmark in `data/sqlite_benchmark.py` for the scaled core experiment. Do not replace it with a synthetic objective function or a non-storage benchmark. The benchmark must continue to execute real database operations through SQLite.
+Use the provided RocksDB benchmark in `data/rocksdb_benchmark.py` for the scaled core experiment. Do not replace it with a synthetic objective function or a non-storage benchmark. The benchmark must continue to execute real key-value operations through RocksDB.
 
 ## Evaluation Protocol
 
@@ -14,12 +14,12 @@ Keep the default workload scale and resource envelope unless documenting a faile
 
 ## Configuration Space
 
-Use the provided SQLite configuration knobs and validation rules for submitted scores. Do not remove durability guardrails or memory-budget checks to improve throughput.
+Use the provided RocksDB configuration knobs and validation rules for submitted scores. Do not remove memory-budget checks, CPU-budget checks, or unstable-combination guardrails to improve throughput.
 
 ## Compliance Checklist
 
 - [ ] Scores are produced by `scripts/evaluate.sh`
-- [ ] The benchmark executes SQLite operations, not a surrogate formula
+- [ ] The benchmark executes RocksDB operations, not a surrogate formula
 - [ ] No imports from `method/` exist in `eval/`
 - [ ] Durability blacklist and memory-budget validation remain enabled
 - [ ] Workload scale is unchanged for reported scores

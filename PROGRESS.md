@@ -3,48 +3,40 @@
 ## What Works
 
 - Paper analysis, briefing documents, and reference metrics are in place.
-- A scaled implementation of the paper's actual agent loop runs on a real SQLite storage benchmark.
+- A scaled implementation of the paper's agent loop runs, and the submitted path now targets a real RocksDB benchmark through the `rocksdict` binding.
 - The evaluator is method-independent and reads artifacts from `artifacts/`.
 - Continuation audit confirmed `method/` contains the recognizable StorageXTuner computation: Executor, Extractor, tree-based Searcher, Reflector STM/LTM insight management, candidate validation, and token/error accounting.
 - `python validate.py --reference-only` passes.
 - Continuation audit found no completed `scoring/scores.json`; the evaluator now fails fast when artifacts are missing instead of writing empty scores.
-- The CPU reproduction job completed successfully and `python validate.py --compare` passes on generated scores.
-- The expanded reproduction job completed successfully with workload-scoped artifacts for MixGraph-style and read-heavy SQLite workloads.
-- After validation review, `scores.json` now reports only the two packaged SQLite reproduction experiments. Paper-scale standardized and RocksDB ablation entries remain in `reference.json` for context, but are not scored as reproduced SQLite results.
-- The highest honest milestone is `core_claim_plus`: the core claim holds on the MixGraph-style workload and an additional read-heavy workload.
-- Continuation audit found and fixed nondeterministic workload seeding from Python's randomized `hash()`; scores are being regenerated with a stable workload seed.
-- Stable-seed CPU jobs completed successfully. Full StorageXTuner improved over defaults on the two scored workloads and also produced exploratory write-heavy artifacts.
-- Post-job audit found TWER was counting repaired proposals rather than benchmark-invalid executed configurations. The method now reports repaired proposals separately and scores TWER from executed invalid node digests.
-- Corrected-metric `scores.json` validates with `python validate.py --compare`; the restored milestone is `core_claim_plus`.
+- Earlier SQLite smoke-test jobs completed and exposed useful validation issues, including nondeterministic workload seeding and repaired-proposal/TWER accounting.
 - A stricter reproduction audit found that the previous default path used deterministic rule-based Searcher/Reflector behavior. The method now includes a local offline LLM backend for Searcher proposal/selection and Reflector insight generation, using Qwen2.5-0.5B-Instruct from `data/downloads/`.
 - The local LLM-backed path has been queued for validation. Until that job returns, the active milestone is downshifted to `method_runs`.
+- Continuation audit found that the last generated artifacts were still from the heuristic SQLite path and that `storagextuner` lost to `llm_default` on the read-heavy scored workload.
+- The workspace now includes `data/rocksdb_benchmark.py`, a paper-relevant RocksDB workload harness, and `scripts/reproduce.sh` has been switched to RocksDB MixGraph-style and read-heavy runs.
+- The evaluator now recomputes MPG, token efficiency, and token-weighted error rate from raw artifact fields and fails on missing required RocksDB workloads/methods in strict mode.
 
 ## Results
 
-- Final MixGraph-style reproduction: default configuration reached 1.0x normalized gain, one-shot tuning reached 1.0x in the final run, and the full StorageXTuner loop reached 1.668x.
-- Read-heavy reproduction: default configuration reached 1.0x, one-shot tuning reached 1.2177x, and the full StorageXTuner loop reached 1.6527x.
-- Stable-seed audit run before TWER accounting correction: MixGraph-style full loop reached 2.0106x, read-heavy reached 1.4203x, and write-heavy reached 2.82x over each run's default configuration.
-- Corrected-metric final scored results: MixGraph-style full loop reached 1.7008x and read-heavy reached 1.232x over each run's default configuration.
-- Constraint result for the core claim: evaluation reads method artifacts rather than recomputing the search, and the corrected robustness metric counts benchmark-invalid executed configurations while preserving repaired-proposal counts for audit.
-- Ablation artifacts were generated for the MixGraph-style workload. Dynamic insights reached the highest raw throughput in the final run, while the full method maintained zero invalid attempts.
+- Previous SQLite/heuristic results are retained only as historical notes and are no longer claimed as the active reproduction evidence.
+- No RocksDB local-LLM scores have been validated yet. The next submitted job is expected to write fresh `scoring/scores.json` entries for `rocksdb_mixgraph_claim` and `rocksdb_readrandom_claim`.
 
 ## Remaining
 
-- Higher milestones would require reproducing the paper's broader RocksDB, LevelDB, CacheLib, and MySQL experiments or a stronger ablation match where the full validated mode also has the best raw throughput.
-- The paper-scale standardized and ablation tables are documented but not claimed as reproduced scores in this packaged gym.
-- The scaled MixGraph ablation artifacts are retained under `artifacts/`, but they are not included in `scores.json` because dynamic insights achieved higher raw throughput than the fully validated mode in the final run.
-- Reproducing the paper's broader RocksDB, LevelDB, CacheLib, and MySQL experiments remains future work for higher milestones.
-- The write-heavy fillrandom artifacts are not included in `reference.json` or `scores.json` because their local target values were not paper-reported numbers and failed post-validation consistency checks.
+- Run and validate the RocksDB local-LLM reproduction job.
+- Restore `core_claim` only if StorageXTuner beats default and one-shot LLM tuning on the RocksDB MixGraph-style workload while maintaining low invalid-attempt rate.
+- Restore `core_claim_plus` only if the same holds on the read-heavy RocksDB workload.
+- Higher milestones require real ablations or additional paper systems/workloads beyond the two RocksDB scaled workloads.
 
 ## Issues
 
 - The paper's GitHub URL is currently unavailable.
-- Paid OpenAI APIs and full RocksDB/CacheLib/MySQL setups are not suitable for this autonomous compute environment, so the first reproduction uses a local SQLite storage-engine benchmark.
+- Paid OpenAI APIs are disallowed, so the default submitted path uses a local open-weight instruction model.
 - The default submitted path now uses an open-weight local instruction model instead of paid OpenAI APIs. The deterministic heuristic path remains only as a checker/fallback mechanism.
+- The current `scoring/scores.json` is stale SQLite output and should not be committed as final evidence; the next job must regenerate it from RocksDB artifacts.
 - Scheduler log paths in the first job notification were not mounted at the advertised absolute path, but the workspace contains job logs under `jobs/` and the generated artifacts/scores are present.
 
 ## Deviations from Paper
 
-- Storage system scale: the paper evaluates RocksDB, LevelDB, CacheLib, and MySQL InnoDB with large benchmarks. This reproduction uses SQLite because it is a real configurable storage engine available without external builds or downloads. The tuning procedure is preserved.
+- Storage system scale: the paper evaluates RocksDB, LevelDB, CacheLib, and MySQL InnoDB with large benchmarks. This reproduction now uses a scaled RocksDB benchmark for the core claim and keeps SQLite only as a legacy smoke-test path.
 - LLM backend: the paper uses GPT-4o by default and compares other LLMs. Paid APIs are disallowed, so this reproduction uses a local open-weight instruction model for the submitted Searcher and Reflector agent calls, with deterministic checker/fallback logic for invalid JSON or unsafe configurations.
-- Workload scale: the paper uses tens of millions of operations for key-value/cache workloads. This reproduction uses smaller deterministic SQLite workloads to fit CPU job limits while keeping real database execution.
+- Workload scale: the paper uses tens of millions of operations for key-value/cache workloads. This reproduction uses smaller deterministic RocksDB workloads to fit CPU job limits while keeping real database execution.

@@ -1,16 +1,16 @@
 # Evaluation Targets
 
-## Primary: sqlite_core_claim
+## Primary: rocksdb_mixgraph_claim
 
-Measures the scaled local storage-engine reproduction of the central claim: automatic iterative tuning should improve over defaults and one-shot tuning without increasing invalid configuration errors.
+Measures the scaled RocksDB reproduction of the central claim: automatic iterative tuning should improve over defaults and one-shot tuning without increasing invalid configuration errors.
 
 - **Metric**: `max_performance_gain` (higher is better)
 - **Constraint metrics**: `token_efficiency` (higher is better), `token_weighted_error_rate` (lower is better)
 - **Run**: `bash scripts/reproduce.sh`
 
-## Secondary: sqlite_readrandom_claim
+## Secondary: rocksdb_readrandom_claim
 
-Measures whether the same local storage-tuning setup improves a read-heavy workload, giving future agents an additional setting beyond the minimum mixed workload.
+Measures whether the same RocksDB tuning setup improves a read-heavy workload, giving future agents an additional setting beyond the minimum mixed workload.
 
 - **Metric**: `max_performance_gain` (higher is better)
 - **Constraint metrics**: `token_efficiency` (higher is better), `token_weighted_error_rate` (lower is better)

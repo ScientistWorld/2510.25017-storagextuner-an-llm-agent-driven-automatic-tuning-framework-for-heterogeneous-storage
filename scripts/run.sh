@@ -1,5 +1,5 @@
 #!/bin/bash
-# CPU job: run the scaled StorageXTuner reproduction and evaluator.
+# CPU job: run the scaled RocksDB StorageXTuner reproduction and evaluator.
 
 set -euo pipefail
 

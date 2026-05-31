@@ -22,4 +22,5 @@ uv pip install --system --index-url https://download.pytorch.org/whl/cpu "torch=
 uv pip install --system \
     "transformers==4.46.3" \
     "safetensors==0.4.5" \
-    "tokenizers==0.20.3"
+    "tokenizers==0.20.3" \
+    "rocksdict==0.3.29"
