@@ -32,3 +32,5 @@ Run each tuning method under the same hardware/resource limits, workload generat
 For key-value stores, evaluate RocksDB with YCSB and MixGraph-style workloads; write-intensive workloads use 50 million key-value pairs, and read-related workloads access at least 20 million key-value pairs with 16-byte keys and 48-byte values. For CacheLib, use write-intensive, read-intensive, and mixed workloads with 50 million operations, average item size 128 bytes, and lookup-to-insert ratios of 1:9, 9:1, and 5:5 respectively. For MySQL InnoDB, use TPC-C and TPC-H with 1 GB and 5 GB databases respectively.
 
 Average reported benchmark performance over at least three runs. Keep preprocessing, workload generation, resource limits, and validity checks consistent between training/tuning and final evaluation.
+
+In this packaged scaled reproduction, `eval/evaluate_results.py` computes `max_performance_gain` for every method against the standalone `default_config` artifact for the same engine/workload. This keeps all methods on the same baseline and avoids treating noisy re-measurements of the root node inside a tuning run as separate baselines.

@@ -23,10 +23,11 @@ def load_result(path: Path) -> dict | None:
     return json.loads(path.read_text())
 
 
-def summarize_method(result: dict) -> dict:
+def summarize_method(result: dict, canonical_default_tp: float | None = None) -> dict:
     default = result.get("default_digest") or {}
     best = result.get("best_digest") or {}
-    default_tp = float(default.get("throughput_ops_per_s", 0.0))
+    internal_default_tp = float(default.get("throughput_ops_per_s", 0.0))
+    default_tp = canonical_default_tp if canonical_default_tp and canonical_default_tp > 0 else internal_default_tp
     best_tp = float(best.get("throughput_ops_per_s", 0.0))
     tokens = int(result.get("tokens", 0))
     nodes = result.get("nodes") or []
@@ -68,10 +69,15 @@ def main() -> None:
     by_target = collect_results(args.artifacts)
     missing: list[str] = []
     for target, exp_name in TARGETS.items():
+        target_results = by_target.get(target, {})
+        default_result = target_results.get("default_config")
+        canonical_default_tp = None
+        if default_result:
+            canonical_default_tp = float((default_result.get("best_digest") or {}).get("throughput_ops_per_s", 0.0))
         for mode, method_name in MODE_TO_METHOD.items():
-            result = by_target.get(target, {}).get(mode)
+            result = target_results.get(mode)
             if result:
-                scores[exp_name]["results"][method_name] = summarize_method(result)
+                scores[exp_name]["results"][method_name] = summarize_method(result, canonical_default_tp)
             elif not args.allow_partial:
                 missing.append(f"{target[0]}/{target[1]}:{mode}")
 

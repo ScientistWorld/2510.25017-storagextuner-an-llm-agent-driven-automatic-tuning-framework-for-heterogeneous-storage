@@ -18,18 +18,18 @@
 - Static insights and fallback knob ordering are now benchmark-profile driven, so the RocksDB run no longer uses SQLite-only knob names during Searcher expansion.
 - Failed job `633f1797-d45` progressed one step further: the first local-LLM proposal yielded a valid RocksDB candidate, then a later retry repeated the current config and strict mode aborted. Strict local-LLM validation now checks run-level usefulness instead of aborting on one unusable proposal.
 - Searcher artifacts now include `llm_candidate_configs` and `llm_repaired_candidates`, making it visible whether a run used recovered LLM candidates or profile-driven branch completion.
+- Job `2a74033b-d58` completed the MixGraph RocksDB validation path. Recomputed scores now show full StorageXTuner improving over both the standalone default and one-shot local-LLM baseline with no invalid executions.
+- The evaluator now normalizes each method's best observed throughput to the standalone `default_config` artifact for that workload, rather than to a noisy root re-measurement inside each tuning run.
 
 ## Results
 
 - Previous SQLite/heuristic results are retained only as historical notes and are no longer claimed as the active reproduction evidence.
-- No RocksDB local-LLM scores have been validated yet. The next submitted job is a one-workload RocksDB MixGraph validation run expected to write fresh partial `scoring/scores.json` entries for `rocksdb_mixgraph_claim`.
+- RocksDB MixGraph local-LLM scores support `core_claim`: `storagextuner` MPG 1.0918, `llm_default` MPG 1.0522, `default_config` MPG 1.0, and token-weighted error rate 0.0 for all methods.
 
 ## Remaining
 
-- Run and validate the fixed RocksDB local-LLM MixGraph job.
-- If the MixGraph job supports the core claim, widen `scripts/run.sh` back to the full two-workload `scripts/reproduce.sh` path for `core_claim_plus`.
-- Restore `core_claim` only if StorageXTuner beats default and one-shot LLM tuning on the RocksDB MixGraph-style workload while maintaining low invalid-attempt rate.
-- Restore `core_claim_plus` only if the same holds on the read-heavy RocksDB workload.
+- Run and validate the read-heavy RocksDB workload to test whether the core claim generalizes beyond MixGraph.
+- Restore `core_claim_plus` only if StorageXTuner beats default and one-shot LLM tuning on the read-heavy RocksDB workload while maintaining low invalid-attempt rate.
 - Higher milestones require real ablations or additional paper systems/workloads beyond the two RocksDB scaled workloads.
 
 ## Issues

@@ -4,5 +4,5 @@
 action: submit
 gpus: 0
 test: false
-milestone: method_runs
-notes: "Validate run-level strict local-LLM StorageXTuner on RocksDB MixGraph after allowing profile-driven branch completion for repeated or malformed proposals."
+milestone: core_claim
+notes: "Run the read-heavy RocksDB workload using the validated local-LLM StorageXTuner path, then strictly evaluate both MixGraph and readrandom artifacts for core_claim_plus."

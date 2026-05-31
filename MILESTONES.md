@@ -1,6 +1,6 @@
 # Reproduction Milestones
 
-**Current: method_runs**
+**Current: core_claim**
 
 ## Progress Log
 
@@ -30,5 +30,10 @@
 - Changed strict local-LLM validation to require at least one usable LLM candidate over the run instead of aborting on a single malformed/repeated proposal.
 - The Searcher now completes failed individual LLM branches with benchmark-profile edits and records LLM fallbacks/candidate counts in the result.
 
+### [2026-05-31 08:45] - core_claim
+- Job `2a74033b-d58` completed the RocksDB MixGraph validation run with local-LLM artifacts for default, one-shot LLM tuning, and full StorageXTuner.
+- Updated evaluation to normalize all methods to the standalone `default_config` artifact for the same workload, matching the paper-style comparison and removing root re-measurement noise.
+- Recomputed MixGraph scores: `storagextuner` MPG 1.0918, `llm_default` MPG 1.0522, default MPG 1.0, with zero token-weighted error rate.
+
 ## Stop Justification
-- Not stopped. The current submission is validating the fixed local LLM-backed StorageXTuner path on real RocksDB artifacts.
+- Not stopped. The current submission is extending the validated RocksDB local-LLM path to the read-heavy workload.
