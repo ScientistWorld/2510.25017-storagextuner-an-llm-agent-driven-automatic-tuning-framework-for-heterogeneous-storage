@@ -50,7 +50,37 @@
     },
     "sqlite_core_claim": {
       "description": "Scaled local storage-engine reproduction of the paper's central claim: iterative LLM-agent tuning improves storage performance while controlling invalid configurations.",
-      "weight": 0.20,
+      "weight": 0.10,
+      "primary_metric": "max_performance_gain",
+      "metrics": {
+        "max_performance_gain": {"higher_is_better": true, "coefficient": 1.0},
+        "token_efficiency": {"higher_is_better": true, "coefficient": 0.4},
+        "token_weighted_error_rate": {"higher_is_better": false, "coefficient": -0.5}
+      },
+      "results": {
+        "default_config": {
+          "type": "baseline",
+          "max_performance_gain": 1.0,
+          "token_efficiency": 0.0,
+          "token_weighted_error_rate": 0.0
+        },
+        "llm_default": {
+          "type": "baseline",
+          "max_performance_gain": 2.04,
+          "token_efficiency": 0.009,
+          "token_weighted_error_rate": 0.028
+        },
+        "storagextuner": {
+          "type": "proposed",
+          "max_performance_gain": 5.75,
+          "token_efficiency": 0.10,
+          "token_weighted_error_rate": 0.017
+        }
+      }
+    },
+    "sqlite_readrandom_claim": {
+      "description": "Scaled local storage-engine reproduction on a read-heavy embedded-storage workload, using the paper's reported normalized targets as the comparison scale.",
+      "weight": 0.10,
       "primary_metric": "max_performance_gain",
       "metrics": {
         "max_performance_gain": {"higher_is_better": true, "coefficient": 1.0},

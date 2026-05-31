@@ -8,4 +8,6 @@ cd /home/user
 rm -rf artifacts
 bash scripts/baseline.sh mixgraph
 bash scripts/method.sh mixgraph 6
+bash scripts/baseline.sh readrandom
+bash scripts/method.sh readrandom 6 "llm_default full"
 python validate.py --compare

@@ -15,6 +15,17 @@ MODE_TO_ABLATION = {
     "full": "storagextuner",
 }
 
+MODE_TO_METHOD = {
+    "default_config": "default_config",
+    "llm_default": "llm_default",
+    "full": "storagextuner",
+}
+
+WORKLOAD_TO_CORE_EXPERIMENT = {
+    "mixgraph": "sqlite_core_claim",
+    "readrandom": "sqlite_readrandom_claim",
+}
+
 
 def load_result(path: Path) -> dict | None:
     if not path.exists():
@@ -30,6 +41,19 @@ def summarize_method(result: dict) -> dict:
     }
 
 
+def collect_results(artifacts: Path) -> dict[str, dict[str, dict]]:
+    """Return workload -> mode -> result for both legacy and workload-scoped layouts."""
+    collected: dict[str, dict[str, dict]] = {}
+    for result_path in sorted(artifacts.rglob("result.json")):
+        result = load_result(result_path)
+        if not result:
+            continue
+        workload = str(result.get("workload", "mixgraph"))
+        mode = str(result.get("mode", result_path.parent.name))
+        collected.setdefault(workload, {})[mode] = result
+    return collected
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--artifacts", type=Path, default=Path("artifacts"))
@@ -40,26 +64,25 @@ def main() -> None:
         "standardized_metrics": {"results": {}},
         "ablation_mixgraph": {"results": {}},
         "sqlite_core_claim": {"results": {}},
+        "sqlite_readrandom_claim": {"results": {}},
     }
 
-    default = load_result(args.artifacts / "default_config" / "result.json")
-    if default:
-        scores["sqlite_core_claim"]["results"]["default_config"] = summarize_method(default)
+    by_workload = collect_results(args.artifacts)
+    mixgraph = by_workload.get("mixgraph", {})
+    if "llm_default" in mixgraph:
+        scores["standardized_metrics"]["results"]["llm_default"] = summarize_method(mixgraph["llm_default"])
+    if "full" in mixgraph:
+        scores["standardized_metrics"]["results"]["storagextuner"] = summarize_method(mixgraph["full"])
 
-    llm_default = load_result(args.artifacts / "llm_default" / "result.json")
-    if llm_default:
-        scores["standardized_metrics"]["results"]["llm_default"] = summarize_method(llm_default)
-        scores["sqlite_core_claim"]["results"]["llm_default"] = summarize_method(llm_default)
-
-    full = load_result(args.artifacts / "full" / "result.json")
-    if full:
-        scores["standardized_metrics"]["results"]["storagextuner"] = summarize_method(full)
-        scores["sqlite_core_claim"]["results"]["storagextuner"] = summarize_method(full)
+    for workload, exp_name in WORKLOAD_TO_CORE_EXPERIMENT.items():
+        for mode, method_name in MODE_TO_METHOD.items():
+            result = by_workload.get(workload, {}).get(mode)
+            if result:
+                scores[exp_name]["results"][method_name] = summarize_method(result)
 
     for mode, name in MODE_TO_ABLATION.items():
-        result = load_result(args.artifacts / mode / "result.json")
+        result = mixgraph.get(mode)
         if result:
-            metrics = summarize_method(result)
             digest = result["best_digest"]
             scores["ablation_mixgraph"]["results"][name] = {
                 "throughput_ops_per_s": round(float(digest["throughput_ops_per_s"]), 3),
