@@ -51,4 +51,4 @@
 - The paper-scale `standardized_metrics` table is kept in `reference.json` for context but is not scored from the scaled RocksDB-only artifacts because the units are not directly comparable.
 
 ## Stop Justification
-- Stopping at `secondary_claims`: the reusable environment now covers the core claim, an additional workload, and component ablations. Higher milestones would require implementing additional storage systems or substantially larger paper-scale experiments.
+- Completed at milestone `secondary_claims`.
