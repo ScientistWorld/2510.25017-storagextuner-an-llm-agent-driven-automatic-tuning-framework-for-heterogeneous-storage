@@ -1,9 +1,5 @@
 # Experiment Overview
 
-## standardized_metrics
-
-This experiment summarizes the reproduced RocksDB tuning workloads in the paper's standardized metric format. It is an aggregate view over existing artifacts, intended to compare iterative tuning against one-shot tuning on benefit and robustness metrics without rerunning any method.
-
 ## rocksdb_mixgraph_claim
 
 This experiment is the portable, scaled reproduction of the core storage-tuning claim on RocksDB. It checks whether an automatic tuner can improve a MixGraph-style key-value workload over default and one-shot settings while maintaining a low invalid-configuration rate.

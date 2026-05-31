@@ -3,4 +3,4 @@
 # only after your turn ends. Sleeping blocks the entire pipeline.
 action: done
 milestone: secondary_claims
-notes: "Core claim reproduced on two RocksDB workloads; MixGraph component ablations and standardized aggregate metrics are scored from artifacts. Higher milestones would require more storage systems or paper-scale runs."
+notes: "Core claim reproduced on two RocksDB workloads; MixGraph component ablations are scored from artifacts. Paper-scale standardized metrics are not scored from the scaled RocksDB-only artifacts."

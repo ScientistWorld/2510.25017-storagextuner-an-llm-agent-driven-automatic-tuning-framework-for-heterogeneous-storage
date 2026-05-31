@@ -48,7 +48,7 @@
 ### [2026-05-31 10:03] - secondary_claims
 - Job `1802d094-888` completed the MixGraph component ablation artifacts and strict validation passed.
 - `ablation_mixgraph` now scores all paper component variants from artifacts; the full method preserves zero invalid/error ratio and improves over the no-info baseline, although throughput is not monotonic across every ablation variant at this scaled workload size.
-- Added `standardized_metrics` as an aggregate artifact-derived score over the reproduced RocksDB workloads.
+- The paper-scale `standardized_metrics` table is kept in `reference.json` for context but is not scored from the scaled RocksDB-only artifacts because the units are not directly comparable.
 
 ## Stop Justification
-- Stopping at `secondary_claims`: the reusable environment now covers the core claim, an additional workload, component ablations, and standardized aggregate scoring. Higher milestones would require implementing additional storage systems or substantially larger paper-scale experiments.
+- Stopping at `secondary_claims`: the reusable environment now covers the core claim, an additional workload, and component ablations. Higher milestones would require implementing additional storage systems or substantially larger paper-scale experiments.

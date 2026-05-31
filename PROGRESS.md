@@ -24,8 +24,8 @@
 - The StorageXTuner Searcher has been strengthened without changing the paper's loop: it now avoids duplicate child configurations, composes LLM-proposed candidates with retrieved tuning insights, evaluates a wider full-mode branch, and falls back to the best measured child when LLM branch selection is plainly worse than the measured frontier.
 - Job `09543956-c5d` completed the widened read-heavy RocksDB run. The full tuner now beats both the default and one-shot local-LLM baselines on `readrandom`, restoring `core_claim_plus`.
 - The evaluator now has an artifact-only `ablation_mixgraph` path that scores absolute throughput and invalid/error ratio for the paper's component variants without importing from `method/`.
-- Job `1802d094-888` completed the MixGraph ablation artifacts and strict validation passed with all four reference experiment groups represented in `scoring/scores.json`.
-- The evaluator now also writes `standardized_metrics`, an aggregate over the reproduced RocksDB workloads in the paper's MPG/TE/TWER metric format.
+- Job `1802d094-888` completed the MixGraph ablation artifacts and strict validation passed for the scored reproduction experiments.
+- Follow-up validation showed that the scaled RocksDB-only aggregate was not comparable to the paper-scale `standardized_metrics` table, so that derived score was removed from `scores.json`.
 
 ## Results
 
@@ -33,7 +33,6 @@
 - RocksDB MixGraph local-LLM scores support `core_claim`: `storagextuner` MPG 1.0918, `llm_default` MPG 1.0522, `default_config` MPG 1.0, and token-weighted error rate 0.0 for all methods.
 - RocksDB readrandom now supports `core_claim_plus`: `storagextuner` MPG 1.1823, `llm_default` MPG 1.0820, `default_config` MPG 1.0, and token-weighted error rate 0.0 for all methods.
 - MixGraph ablation supports `secondary_claims` on robustness: `storagextuner` error ratio 0.0 versus 0.3333 for no/workload/hardware context variants and 0.1429 for static/dynamic insights. Throughput is mixed at this scale: full StorageXTuner is better than no-info but not the top ablation variant.
-- Standardized aggregate scores over reproduced RocksDB workloads: `storagextuner` MPG 1.1370, TE 0.00888, TWER 0.0; `llm_default` MPG 1.0671, TE 0.015193, TWER 0.0.
 
 ## Remaining
 
@@ -45,6 +44,7 @@
 - Paid OpenAI APIs are disallowed, so the default submitted path uses a local open-weight instruction model.
 - The default submitted path now uses an open-weight local instruction model instead of paid OpenAI APIs. The deterministic heuristic path remains only as a checker/fallback mechanism.
 - The ablation throughput ordering is not monotonic on the scaled MixGraph workload; this is documented as a scaled-result limitation rather than a failed core claim.
+- The paper's standardized MPG table aggregates larger cross-system experiments; the scaled RocksDB-only reproduction should not be compared directly to those values.
 - Scheduler log paths in the first job notification were not mounted at the advertised absolute path, but the workspace contains job logs under `jobs/` and the generated artifacts/scores are present.
 - Local Qwen sometimes emits valid-looking but schema-invalid proposal JSON. The repair path is intentionally bounded to values actually present in the LLM response, and strict mode still fails if no response-grounded candidate can be recovered.
 - Local Qwen also sometimes repeats the current node unchanged. Such calls are counted as invalid proposals/fallbacks, and the StorageXTuner branch is completed using the active profile's knob order rather than aborting the whole run.

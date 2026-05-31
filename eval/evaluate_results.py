@@ -26,8 +26,6 @@ TARGETS = {
     ("rocksdb", "readrandom"): "rocksdb_readrandom_claim",
 }
 
-AGGREGATE_METHODS = ("llm_default", "storagextuner")
-
 
 def load_result(path: Path) -> dict | None:
     if not path.exists():
@@ -117,23 +115,6 @@ def main() -> None:
             missing.append(f"rocksdb/mixgraph:{mode}")
     if ablation_scores:
         scores["ablation_mixgraph"] = {"results": ablation_scores}
-
-    standardized_scores = {}
-    for method_name in AGGREGATE_METHODS:
-        rows = [
-            scores[exp_name]["results"][method_name]
-            for exp_name in TARGETS.values()
-            if method_name in scores.get(exp_name, {}).get("results", {})
-        ]
-        if not rows:
-            continue
-        standardized_scores[method_name] = {
-            "max_performance_gain": round(sum(row["max_performance_gain"] for row in rows) / len(rows), 4),
-            "token_efficiency": round(sum(row["token_efficiency"] for row in rows) / len(rows), 6),
-            "token_weighted_error_rate": round(sum(row["token_weighted_error_rate"] for row in rows) / len(rows), 6),
-        }
-    if standardized_scores:
-        scores["standardized_metrics"] = {"results": standardized_scores}
 
     scores = {k: v for k, v in scores.items() if v["results"]}
     if missing:
