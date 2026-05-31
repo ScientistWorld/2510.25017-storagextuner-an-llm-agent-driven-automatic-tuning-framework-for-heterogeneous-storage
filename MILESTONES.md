@@ -21,8 +21,12 @@
 
 ### [2026-05-31 07:40] - core_claim_plus
 - Corrected-metric CPU job completed successfully and `python validate.py --compare` passed.
-- Full StorageXTuner improved over defaults on MixGraph-style, read-heavy, and write-heavy SQLite workloads.
-- Full StorageXTuner scored zero token-weighted executed-configuration errors on all three workloads; repaired proposals are retained separately in method artifacts.
+- Full StorageXTuner improved over defaults on the two scored SQLite workloads: MixGraph-style and read-heavy.
+- Full StorageXTuner scored zero token-weighted executed-configuration errors on the scored workloads; repaired proposals are retained separately in method artifacts.
+
+### [2026-05-31 07:43] - core_claim_plus
+- Removed the exploratory write-heavy fillrandom experiment from the scored/reference suite because its reference values were local estimates rather than paper-reported values.
+- Regenerated `scores.json` from existing artifacts so post-validation compares only experiments with acceptable reference anchors.
 
 ## Stop Justification
 - Completed at milestone `core_claim_plus`.

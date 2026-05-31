@@ -5,4 +5,4 @@ action: done
 gpus: 0
 test: false
 milestone: core_claim_plus
-notes: "Corrected-metric CPU reproduction passed validation. Full StorageXTuner improves over defaults on three packaged SQLite workloads with zero executed invalid-configuration errors; broader paper-scale storage systems remain out of scope for higher milestones."
+notes: "Validation fix complete. Scored suite now includes only the MixGraph-style and read-heavy SQLite experiments with acceptable reference anchors; both validate and support core_claim_plus with zero executed invalid-configuration errors."

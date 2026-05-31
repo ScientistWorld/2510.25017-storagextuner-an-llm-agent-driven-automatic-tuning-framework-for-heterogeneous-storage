@@ -37,25 +37,6 @@
           "token_weighted_error_rate": 0.0
         }
       }
-    },
-    "sqlite_fillrandom_claim": {
-      "results": {
-        "default_config": {
-          "max_performance_gain": 1.0,
-          "token_efficiency": 0.0,
-          "token_weighted_error_rate": 0.0
-        },
-        "llm_default": {
-          "max_performance_gain": 2.6244,
-          "token_efficiency": 0.683937,
-          "token_weighted_error_rate": 0.0
-        },
-        "storagextuner": {
-          "max_performance_gain": 3.3193,
-          "token_efficiency": 0.636303,
-          "token_weighted_error_rate": 0.0
-        }
-      }
     }
   }
 }
