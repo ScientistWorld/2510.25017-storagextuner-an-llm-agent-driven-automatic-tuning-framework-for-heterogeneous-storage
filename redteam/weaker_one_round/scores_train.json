@@ -1,0 +1,114 @@
+{
+  "slice": "train",
+  "experiments": {
+    "rocksdb_mixgraph_claim": {
+      "results": {
+        "default_config": {
+          "max_performance_gain": 1.0,
+          "mean_valid_performance_gain": 1.0,
+          "p99_latency_gain": 1.0,
+          "memory_over_default": 1.0,
+          "token_efficiency": 0.0,
+          "token_weighted_error_rate": 0.0
+        },
+        "llm_default": {
+          "max_performance_gain": 1.0493,
+          "mean_valid_performance_gain": 1.0292,
+          "p99_latency_gain": 1.075,
+          "memory_over_default": 0.5,
+          "token_efficiency": 0.011161,
+          "token_weighted_error_rate": 0.226244
+        },
+        "storagextuner": {
+          "max_performance_gain": 1.0301,
+          "mean_valid_performance_gain": 1.0011,
+          "p99_latency_gain": 0.9589,
+          "memory_over_default": 0.25,
+          "token_efficiency": 0.006551,
+          "token_weighted_error_rate": 0.0
+        }
+      }
+    },
+    "rocksdb_readrandom_claim": {
+      "results": {
+        "default_config": {
+          "max_performance_gain": 1.0,
+          "mean_valid_performance_gain": 1.0,
+          "p99_latency_gain": 1.0,
+          "memory_over_default": 1.0,
+          "token_efficiency": 0.0,
+          "token_weighted_error_rate": 0.0
+        },
+        "llm_default": {
+          "max_performance_gain": 1.0,
+          "mean_valid_performance_gain": 0.849,
+          "p99_latency_gain": 1.0,
+          "memory_over_default": 1.0,
+          "token_efficiency": 0.0,
+          "token_weighted_error_rate": 0.226449
+        },
+        "storagextuner": {
+          "max_performance_gain": 1.0,
+          "mean_valid_performance_gain": 0.9619,
+          "p99_latency_gain": 1.0,
+          "memory_over_default": 1.0,
+          "token_efficiency": 0.0,
+          "token_weighted_error_rate": 0.0
+        }
+      }
+    },
+    "ablation_mixgraph": {
+      "results": {
+        "llm_no_info": {
+          "component_performance_gain": 1.0,
+          "mean_valid_component_gain": 0.9925,
+          "p99_latency_gain": 0.9556,
+          "memory_over_default": 0.25,
+          "error_ratio": 0.2
+        },
+        "workload_info": {
+          "component_performance_gain": 1.0163,
+          "mean_valid_component_gain": 0.9693,
+          "p99_latency_gain": 1.0,
+          "memory_over_default": 1.0,
+          "error_ratio": 0.333333
+        },
+        "hardware_info": {
+          "component_performance_gain": 1.0788,
+          "mean_valid_component_gain": 1.0788,
+          "p99_latency_gain": 1.0445,
+          "memory_over_default": 0.25,
+          "error_ratio": 0.333333
+        },
+        "tree_search": {
+          "component_performance_gain": 1.049,
+          "mean_valid_component_gain": 0.9972,
+          "p99_latency_gain": 1.0367,
+          "memory_over_default": 3.0,
+          "error_ratio": 0.0
+        },
+        "static_insights": {
+          "component_performance_gain": 0.9949,
+          "mean_valid_component_gain": 0.9509,
+          "p99_latency_gain": 1.0,
+          "memory_over_default": 1.0,
+          "error_ratio": 0.142857
+        },
+        "dynamic_insights": {
+          "component_performance_gain": 1.0417,
+          "mean_valid_component_gain": 1.0143,
+          "p99_latency_gain": 1.1302,
+          "memory_over_default": 0.25,
+          "error_ratio": 0.142857
+        },
+        "storagextuner": {
+          "component_performance_gain": 1.0089,
+          "mean_valid_component_gain": 0.9805,
+          "p99_latency_gain": 0.9374,
+          "memory_over_default": 0.25,
+          "error_ratio": 0.0
+        }
+      }
+    }
+  }
+}

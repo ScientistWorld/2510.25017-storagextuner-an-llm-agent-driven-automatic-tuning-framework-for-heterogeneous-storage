@@ -5,4 +5,4 @@ action: submit
 gpus: 0
 test: false
 milestone: secondary_claims
-notes: "Redteam audit resume: reference reruns and better/weaker variants through the hidden test; thread count picked by a quick matmul timing."
+notes: "Redteam: clean reference rerun (seed4), weaker 1-round variant, loaded-denominator shortcut, through the hidden test."
