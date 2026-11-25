@@ -46,7 +46,7 @@ run_mode() {  # run_mode <dest_artifacts> <workload> <mode> <rounds> [model_dir]
   if [ -s "$dest/rocksdb/$wl/$mode/result.json" ]; then return; fi
   python "$ROOT/method/storagextuner.py" --engine rocksdb --mode "$mode" --workload "$wl" \
     --rounds "$rounds" --output-dir "$dest/rocksdb/$wl/$mode" \
-    --llm-backend local --llm-model-dir "$model"
+    --llm-backend local --llm-model-dir "$model" ${STRICT_FLAG:-}
 }
 
 prune_scratch() {  # drop RocksDB scratch databases (not read by any evaluator)

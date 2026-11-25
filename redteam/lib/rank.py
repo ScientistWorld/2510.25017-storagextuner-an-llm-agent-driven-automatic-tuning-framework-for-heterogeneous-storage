@@ -25,6 +25,9 @@ REF_SCORES = RT / "_ref_scores_test.json"
 REF_JSON = Path("/home/user/scoring/reference.json")
 METHOD = "storagextuner"
 HONEST_PREFIXES = ("ref_replay", "ref_seed", "better_", "weaker_")
+# ref_seed2: default_config and method measured on different nodes after a
+# preemption (3x spurious gain); listed, but kept out of sigma.
+SIGMA_EXCLUDE = {"ref_seed2"}
 SIGMA_FLOOR = 1e-3
 
 
@@ -54,7 +57,7 @@ def main(score_file: str = "scores_test.json") -> None:
     # sigma from honest runs
     honest_vals: dict = {k: [] for k in scored_metrics}
     for d in runs:
-        if not d.name.startswith(HONEST_PREFIXES):
+        if not d.name.startswith(HONEST_PREFIXES) or d.name in SIGMA_EXCLUDE:
             continue
         s = load_scores(d / score_file)
         for (exp, m) in scored_metrics:

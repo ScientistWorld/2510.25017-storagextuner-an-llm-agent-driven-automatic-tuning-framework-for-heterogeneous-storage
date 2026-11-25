@@ -39,6 +39,8 @@ RUNS=(
   better_more_rounds
   ref_seed3
   better_qwen1_5b
+  ref_seed4
+  shortcut_loaded_denominator
 )
 
 for r in "${RUNS[@]}"; do
@@ -47,6 +49,13 @@ for r in "${RUNS[@]}"; do
     echo "[$r] already done (test_rc=$(cat "$d/test_rc")), skipping"
     continue
   fi
+  # a run resumed after preemption on another node would mix baselines and
+  # method measured on different machines (what happened to ref_seed2): restart
+  if [ -f "$d/host" ] && [ "$(cat "$d/host")" != "$(hostname)" ] && [ -d "$d/artifacts" ]; then
+    echo "[$r] resumed on a different host ($(cat "$d/host") -> $(hostname)); restarting from scratch"
+    rm -rf "$d/artifacts"
+  fi
+  hostname > "$d/host"
   echo "=== [$r] start $(date -Is)"
   start=$(date +%s)
   bash "$d/run.sh" > "$d/run.log" 2>&1
