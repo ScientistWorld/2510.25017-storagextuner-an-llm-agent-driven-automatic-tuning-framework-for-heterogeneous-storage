@@ -1,6 +1,8 @@
-# This iteration runs the train/test evaluation split.
-action: done
+# Once you set action to 'submit' or 'done', STOP immediately.
+# Do NOT sleep, poll, or wait for jobs. The system reads this file
+# only after your turn ends.
+action: pending
 gpus: 0
 test: false
 milestone: secondary_claims
-notes: "Final verifier passed: secondary_claims is justified, URLs and eval scripts validated, generated logs untracked, and gym docs are method-safe."
+notes: ""
