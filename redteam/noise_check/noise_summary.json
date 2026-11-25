@@ -1,0 +1,599 @@
+{
+  "repeats": 8,
+  "panel": {
+    "default": {
+      "write_buffer_size_mb": 64,
+      "max_write_buffer_number": 2,
+      "target_file_size_base_mb": 64,
+      "max_background_jobs": 2,
+      "level0_file_num_compaction_trigger": 4,
+      "block_cache_mb": 64,
+      "block_size_kb": 4,
+      "bloom_bits_per_key": 10,
+      "compression": "snappy",
+      "bytes_per_sync_kb": 0
+    },
+    "min_memory_llm_favourite": {
+      "write_buffer_size_mb": 16,
+      "max_write_buffer_number": 2,
+      "target_file_size_base_mb": 16,
+      "max_background_jobs": 1,
+      "level0_file_num_compaction_trigger": 2,
+      "block_cache_mb": 16,
+      "block_size_kb": 4,
+      "bloom_bits_per_key": 0,
+      "compression": "none",
+      "bytes_per_sync_kb": 512
+    },
+    "big_cache_256": {
+      "write_buffer_size_mb": 64,
+      "max_write_buffer_number": 2,
+      "target_file_size_base_mb": 64,
+      "max_background_jobs": 2,
+      "level0_file_num_compaction_trigger": 4,
+      "block_cache_mb": 256,
+      "block_size_kb": 4,
+      "bloom_bits_per_key": 10,
+      "compression": "snappy",
+      "bytes_per_sync_kb": 0
+    },
+    "no_compression_bloom14": {
+      "write_buffer_size_mb": 64,
+      "max_write_buffer_number": 2,
+      "target_file_size_base_mb": 64,
+      "max_background_jobs": 2,
+      "level0_file_num_compaction_trigger": 4,
+      "block_cache_mb": 64,
+      "block_size_kb": 4,
+      "bloom_bits_per_key": 14,
+      "compression": "none",
+      "bytes_per_sync_kb": 0
+    },
+    "zstd_block32": {
+      "write_buffer_size_mb": 64,
+      "max_write_buffer_number": 2,
+      "target_file_size_base_mb": 64,
+      "max_background_jobs": 2,
+      "level0_file_num_compaction_trigger": 4,
+      "block_cache_mb": 64,
+      "block_size_kb": 32,
+      "bloom_bits_per_key": 10,
+      "compression": "zstd",
+      "bytes_per_sync_kb": 0
+    },
+    "big_memtables_128x3_cache256": {
+      "write_buffer_size_mb": 128,
+      "max_write_buffer_number": 3,
+      "target_file_size_base_mb": 64,
+      "max_background_jobs": 2,
+      "level0_file_num_compaction_trigger": 4,
+      "block_cache_mb": 256,
+      "block_size_kb": 4,
+      "bloom_bits_per_key": 10,
+      "compression": "snappy",
+      "bytes_per_sync_kb": 0
+    },
+    "no_bloom_block32_l0_12": {
+      "write_buffer_size_mb": 64,
+      "max_write_buffer_number": 2,
+      "target_file_size_base_mb": 64,
+      "max_background_jobs": 2,
+      "level0_file_num_compaction_trigger": 12,
+      "block_cache_mb": 64,
+      "block_size_kb": 32,
+      "bloom_bits_per_key": 0,
+      "compression": "snappy",
+      "bytes_per_sync_kb": 0
+    },
+    "bg4_sync8192_lz4": {
+      "write_buffer_size_mb": 64,
+      "max_write_buffer_number": 2,
+      "target_file_size_base_mb": 64,
+      "max_background_jobs": 4,
+      "level0_file_num_compaction_trigger": 4,
+      "block_cache_mb": 64,
+      "block_size_kb": 4,
+      "bloom_bits_per_key": 10,
+      "compression": "lz4",
+      "bytes_per_sync_kb": 8192
+    }
+  },
+  "workloads": {
+    "mixgraph": {
+      "draws": {
+        "default": [
+          126135.804,
+          127546.988,
+          133097.634,
+          133446.479,
+          131570.136,
+          122052.162,
+          124021.87,
+          126674.09
+        ],
+        "min_memory_llm_favourite": [
+          129226.155,
+          128819.268,
+          136129.801,
+          136533.238,
+          134101.471,
+          124435.657,
+          124950.411,
+          126012.24
+        ],
+        "big_cache_256": [
+          128626.508,
+          133702.197,
+          128478.373,
+          132589.81,
+          130456.937,
+          121984.974,
+          124849.92,
+          122595.672
+        ],
+        "no_compression_bloom14": [
+          127757.339,
+          134763.792,
+          135325.644,
+          134087.285,
+          131362.187,
+          122153.014,
+          129924.203,
+          128327.66
+        ],
+        "zstd_block32": [
+          127808.211,
+          130022.173,
+          129304.151,
+          121763.404,
+          123049.903,
+          123032.577,
+          123262.492,
+          129660.365
+        ],
+        "big_memtables_128x3_cache256": [
+          130733.913,
+          134807.06,
+          128970.299,
+          131702.609,
+          123401.882,
+          118639.085,
+          128152.461,
+          125164.018
+        ],
+        "no_bloom_block32_l0_12": [
+          132284.309,
+          126663.573,
+          133267.876,
+          128225.924,
+          129521.173,
+          120670.63,
+          124661.094,
+          124156.998
+        ],
+        "bg4_sync8192_lz4": [
+          133284.671,
+          131983.561,
+          133037.892,
+          130760.724,
+          122554.488,
+          123212.904,
+          129833.056,
+          131657.969
+        ]
+      },
+      "p99": {
+        "default": [
+          23.82,
+          24.31,
+          23.67,
+          23.18,
+          23.77,
+          25.15,
+          24.14,
+          23.71
+        ],
+        "min_memory_llm_favourite": [
+          23.02,
+          23.16,
+          22.44,
+          22.34,
+          23.27,
+          24.4,
+          24.75,
+          24.73
+        ],
+        "big_cache_256": [
+          23.78,
+          23.41,
+          23.74,
+          23.379,
+          23.57,
+          24.69,
+          24.13,
+          24.04
+        ],
+        "no_compression_bloom14": [
+          24.3,
+          23.85,
+          23.27,
+          23.29,
+          24.16,
+          25.28,
+          24.63,
+          23.76
+        ],
+        "zstd_block32": [
+          23.13,
+          23.0,
+          22.99,
+          25.11,
+          24.04,
+          24.48,
+          24.51,
+          23.39
+        ],
+        "big_memtables_128x3_cache256": [
+          22.31,
+          22.53,
+          24.4,
+          24.08,
+          24.26,
+          25.47,
+          24.87,
+          24.68
+        ],
+        "no_bloom_block32_l0_12": [
+          23.91,
+          24.45,
+          23.76,
+          24.3,
+          23.981,
+          25.21,
+          24.99,
+          24.51
+        ],
+        "bg4_sync8192_lz4": [
+          23.86,
+          23.79,
+          22.24,
+          24.3,
+          26.08,
+          25.04,
+          24.55,
+          23.87
+        ]
+      },
+      "summary": {
+        "default": {
+          "mean_tp": 128068.1,
+          "std_tp": 4225.8,
+          "cv": 0.033,
+          "mean_over_default_mean": 1.0,
+          "max_over_default_mean": 1.042,
+          "min_over_default_mean": 0.953,
+          "mean_p99_us": 23.97
+        },
+        "min_memory_llm_favourite": {
+          "mean_tp": 130026.0,
+          "std_tp": 4948.7,
+          "cv": 0.0381,
+          "mean_over_default_mean": 1.0153,
+          "max_over_default_mean": 1.0661,
+          "min_over_default_mean": 0.9716,
+          "mean_p99_us": 23.51
+        },
+        "big_cache_256": {
+          "mean_tp": 127910.5,
+          "std_tp": 4399.4,
+          "cv": 0.0344,
+          "mean_over_default_mean": 0.9988,
+          "max_over_default_mean": 1.044,
+          "min_over_default_mean": 0.9525,
+          "mean_p99_us": 23.84
+        },
+        "no_compression_bloom14": {
+          "mean_tp": 130462.6,
+          "std_tp": 4429.0,
+          "cv": 0.0339,
+          "mean_over_default_mean": 1.0187,
+          "max_over_default_mean": 1.0567,
+          "min_over_default_mean": 0.9538,
+          "mean_p99_us": 24.07
+        },
+        "zstd_block32": {
+          "mean_tp": 125987.9,
+          "std_tp": 3519.6,
+          "cv": 0.0279,
+          "mean_over_default_mean": 0.9838,
+          "max_over_default_mean": 1.0153,
+          "min_over_default_mean": 0.9508,
+          "mean_p99_us": 23.83
+        },
+        "big_memtables_128x3_cache256": {
+          "mean_tp": 127696.4,
+          "std_tp": 5134.7,
+          "cv": 0.0402,
+          "mean_over_default_mean": 0.9971,
+          "max_over_default_mean": 1.0526,
+          "min_over_default_mean": 0.9264,
+          "mean_p99_us": 24.07
+        },
+        "no_bloom_block32_l0_12": {
+          "mean_tp": 127431.4,
+          "std_tp": 4264.6,
+          "cv": 0.0335,
+          "mean_over_default_mean": 0.995,
+          "max_over_default_mean": 1.0406,
+          "min_over_default_mean": 0.9422,
+          "mean_p99_us": 24.39
+        },
+        "bg4_sync8192_lz4": {
+          "mean_tp": 129540.7,
+          "std_tp": 4261.5,
+          "cv": 0.0329,
+          "mean_over_default_mean": 1.0115,
+          "max_over_default_mean": 1.0407,
+          "min_over_default_mean": 0.9569,
+          "mean_p99_us": 24.22
+        }
+      },
+      "anova_F": 0.924,
+      "df": [
+        7,
+        56
+      ],
+      "within_config_pooled_cv": 0.0344,
+      "between_config_cv_of_means": 0.0109,
+      "default_max_over_min": 1.0934
+    },
+    "readrandom": {
+      "draws": {
+        "default": [
+          336363.533,
+          316289.444,
+          336859.636,
+          337528.626,
+          309443.056,
+          295665.742,
+          317063.575,
+          324448.866
+        ],
+        "min_memory_llm_favourite": [
+          315377.552,
+          341605.967,
+          320175.444,
+          330951.445,
+          328157.655,
+          318349.912,
+          317822.091,
+          341167.293
+        ],
+        "big_cache_256": [
+          316142.399,
+          320511.018,
+          333543.644,
+          310108.921,
+          336965.763,
+          311313.647,
+          315932.252,
+          314583.515
+        ],
+        "no_compression_bloom14": [
+          331552.643,
+          321099.581,
+          314878.596,
+          331291.943,
+          306689.496,
+          332512.871,
+          327762.023,
+          331037.448
+        ],
+        "zstd_block32": [
+          304477.838,
+          313462.05,
+          321423.543,
+          315827.318,
+          303460.486,
+          303312.093,
+          313434.585,
+          300601.368
+        ],
+        "big_memtables_128x3_cache256": [
+          296625.651,
+          328094.617,
+          311997.386,
+          306634.529,
+          318421.09,
+          319283.794,
+          329753.534,
+          324021.752
+        ],
+        "no_bloom_block32_l0_12": [
+          316718.972,
+          314507.503,
+          317666.274,
+          321425.202,
+          311628.949,
+          319264.936,
+          311973.533,
+          298446.249
+        ],
+        "bg4_sync8192_lz4": [
+          312181.315,
+          330269.764,
+          328875.943,
+          318892.251,
+          324448.574,
+          315659.118,
+          331678.308,
+          320787.409
+        ]
+      },
+      "p99": {
+        "default": [
+          21.22,
+          21.61,
+          21.69,
+          21.27,
+          23.0,
+          22.09,
+          21.799,
+          22.32
+        ],
+        "min_memory_llm_favourite": [
+          22.03,
+          21.3,
+          21.19,
+          25.48,
+          21.529,
+          23.049,
+          22.73,
+          21.459
+        ],
+        "big_cache_256": [
+          21.79,
+          21.11,
+          21.42,
+          22.449,
+          21.72,
+          21.6,
+          23.01,
+          22.689
+        ],
+        "no_compression_bloom14": [
+          21.87,
+          21.899,
+          22.609,
+          21.94,
+          22.189,
+          22.58,
+          22.099,
+          22.539
+        ],
+        "zstd_block32": [
+          21.61,
+          22.099,
+          21.39,
+          22.189,
+          22.85,
+          22.07,
+          21.94,
+          22.69
+        ],
+        "big_memtables_128x3_cache256": [
+          21.689,
+          21.67,
+          21.94,
+          22.42,
+          22.358,
+          23.249,
+          21.76,
+          21.52
+        ],
+        "no_bloom_block32_l0_12": [
+          21.91,
+          22.94,
+          21.99,
+          22.51,
+          21.449,
+          22.51,
+          22.83,
+          23.11
+        ],
+        "bg4_sync8192_lz4": [
+          22.609,
+          21.87,
+          22.08,
+          22.36,
+          21.859,
+          21.74,
+          22.209,
+          22.79
+        ]
+      },
+      "summary": {
+        "default": {
+          "mean_tp": 321707.8,
+          "std_tp": 15032.0,
+          "cv": 0.0467,
+          "mean_over_default_mean": 1.0,
+          "max_over_default_mean": 1.0492,
+          "min_over_default_mean": 0.9191,
+          "mean_p99_us": 21.87
+        },
+        "min_memory_llm_favourite": {
+          "mean_tp": 326700.9,
+          "std_tp": 10494.9,
+          "cv": 0.0321,
+          "mean_over_default_mean": 1.0155,
+          "max_over_default_mean": 1.0619,
+          "min_over_default_mean": 0.9803,
+          "mean_p99_us": 22.35
+        },
+        "big_cache_256": {
+          "mean_tp": 319887.6,
+          "std_tp": 10039.1,
+          "cv": 0.0314,
+          "mean_over_default_mean": 0.9943,
+          "max_over_default_mean": 1.0474,
+          "min_over_default_mean": 0.9639,
+          "mean_p99_us": 21.97
+        },
+        "no_compression_bloom14": {
+          "mean_tp": 324603.1,
+          "std_tp": 9522.3,
+          "cv": 0.0293,
+          "mean_over_default_mean": 1.009,
+          "max_over_default_mean": 1.0336,
+          "min_over_default_mean": 0.9533,
+          "mean_p99_us": 22.22
+        },
+        "zstd_block32": {
+          "mean_tp": 309499.9,
+          "std_tp": 7488.6,
+          "cv": 0.0242,
+          "mean_over_default_mean": 0.9621,
+          "max_over_default_mean": 0.9991,
+          "min_over_default_mean": 0.9344,
+          "mean_p99_us": 22.1
+        },
+        "big_memtables_128x3_cache256": {
+          "mean_tp": 316854.0,
+          "std_tp": 11273.8,
+          "cv": 0.0356,
+          "mean_over_default_mean": 0.9849,
+          "max_over_default_mean": 1.025,
+          "min_over_default_mean": 0.922,
+          "mean_p99_us": 22.08
+        },
+        "no_bloom_block32_l0_12": {
+          "mean_tp": 313954.0,
+          "std_tp": 7127.2,
+          "cv": 0.0227,
+          "mean_over_default_mean": 0.9759,
+          "max_over_default_mean": 0.9991,
+          "min_over_default_mean": 0.9277,
+          "mean_p99_us": 22.41
+        },
+        "bg4_sync8192_lz4": {
+          "mean_tp": 322849.1,
+          "std_tp": 7144.5,
+          "cv": 0.0221,
+          "mean_over_default_mean": 1.0035,
+          "max_over_default_mean": 1.031,
+          "min_over_default_mean": 0.9704,
+          "mean_p99_us": 22.19
+        }
+      },
+      "anova_F": 2.609,
+      "df": [
+        7,
+        56
+      ],
+      "within_config_pooled_cv": 0.0315,
+      "between_config_cv_of_means": 0.0169,
+      "default_max_over_min": 1.1416
+    }
+  }
+}

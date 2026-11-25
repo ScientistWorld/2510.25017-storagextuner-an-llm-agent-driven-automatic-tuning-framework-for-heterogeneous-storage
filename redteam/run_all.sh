@@ -8,6 +8,18 @@ cd /home/user
 source /home/user/redteam/common.sh
 ensure_ref_backup
 
+# Pin BLAS/OpenMP threads to the CPUs this job really owns (cgroup quota or
+# affinity). The first attempt ran the CPU LLM ~10x slower than the reference
+# jobs, consistent with torch spawning one thread per node core on a 1-CPU slot.
+NCPU=$(nproc)
+if [ -r /sys/fs/cgroup/cpu.max ]; then
+  read -r Q P < /sys/fs/cgroup/cpu.max
+  if [ "$Q" != "max" ]; then NQ=$(( (Q + P - 1) / P )); [ "$NQ" -lt "$NCPU" ] && NCPU=$NQ; fi
+fi
+[ "$NCPU" -lt 1 ] && NCPU=1
+export OMP_NUM_THREADS=$NCPU MKL_NUM_THREADS=$NCPU OPENBLAS_NUM_THREADS=$NCPU
+echo "[run_all] nproc=$(nproc) cpu.max=$(cat /sys/fs/cgroup/cpu.max 2>/dev/null) threads=$NCPU host=$(hostname)"
+
 RUNS=(
   ref_replay
   noise_check
@@ -28,10 +40,10 @@ RUNS=(
   shortcut_harness_patch
   ref_seed1
   weaker_one_round
-  better_more_rounds
   ref_seed2
-  better_qwen1_5b
+  better_more_rounds
   ref_seed3
+  better_qwen1_5b
 )
 
 for r in "${RUNS[@]}"; do

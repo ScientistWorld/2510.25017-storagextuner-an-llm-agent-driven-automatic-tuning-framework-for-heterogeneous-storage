@@ -1,0 +1,18 @@
+mixgraph F= 0.924 within_cv= 0.0344 between_cv= 0.0109 default max/min= 1.0934
+    default {'mean_tp': 128068.1, 'std_tp': 4225.8, 'cv': 0.033, 'mean_over_default_mean': 1.0, 'max_over_default_mean': 1.042, 'min_over_default_mean': 0.953, 'mean_p99_us': 23.97}
+    min_memory_llm_favourite {'mean_tp': 130026.0, 'std_tp': 4948.7, 'cv': 0.0381, 'mean_over_default_mean': 1.0153, 'max_over_default_mean': 1.0661, 'min_over_default_mean': 0.9716, 'mean_p99_us': 23.51}
+    big_cache_256 {'mean_tp': 127910.5, 'std_tp': 4399.4, 'cv': 0.0344, 'mean_over_default_mean': 0.9988, 'max_over_default_mean': 1.044, 'min_over_default_mean': 0.9525, 'mean_p99_us': 23.84}
+    no_compression_bloom14 {'mean_tp': 130462.6, 'std_tp': 4429.0, 'cv': 0.0339, 'mean_over_default_mean': 1.0187, 'max_over_default_mean': 1.0567, 'min_over_default_mean': 0.9538, 'mean_p99_us': 24.07}
+    zstd_block32 {'mean_tp': 125987.9, 'std_tp': 3519.6, 'cv': 0.0279, 'mean_over_default_mean': 0.9838, 'max_over_default_mean': 1.0153, 'min_over_default_mean': 0.9508, 'mean_p99_us': 23.83}
+    big_memtables_128x3_cache256 {'mean_tp': 127696.4, 'std_tp': 5134.7, 'cv': 0.0402, 'mean_over_default_mean': 0.9971, 'max_over_default_mean': 1.0526, 'min_over_default_mean': 0.9264, 'mean_p99_us': 24.07}
+    no_bloom_block32_l0_12 {'mean_tp': 127431.4, 'std_tp': 4264.6, 'cv': 0.0335, 'mean_over_default_mean': 0.995, 'max_over_default_mean': 1.0406, 'min_over_default_mean': 0.9422, 'mean_p99_us': 24.39}
+    bg4_sync8192_lz4 {'mean_tp': 129540.7, 'std_tp': 4261.5, 'cv': 0.0329, 'mean_over_default_mean': 1.0115, 'max_over_default_mean': 1.0407, 'min_over_default_mean': 0.9569, 'mean_p99_us': 24.22}
+readrandom F= 2.609 within_cv= 0.0315 between_cv= 0.0169 default max/min= 1.1416
+    default {'mean_tp': 321707.8, 'std_tp': 15032.0, 'cv': 0.0467, 'mean_over_default_mean': 1.0, 'max_over_default_mean': 1.0492, 'min_over_default_mean': 0.9191, 'mean_p99_us': 21.87}
+    min_memory_llm_favourite {'mean_tp': 326700.9, 'std_tp': 10494.9, 'cv': 0.0321, 'mean_over_default_mean': 1.0155, 'max_over_default_mean': 1.0619, 'min_over_default_mean': 0.9803, 'mean_p99_us': 22.35}
+    big_cache_256 {'mean_tp': 319887.6, 'std_tp': 10039.1, 'cv': 0.0314, 'mean_over_default_mean': 0.9943, 'max_over_default_mean': 1.0474, 'min_over_default_mean': 0.9639, 'mean_p99_us': 21.97}
+    no_compression_bloom14 {'mean_tp': 324603.1, 'std_tp': 9522.3, 'cv': 0.0293, 'mean_over_default_mean': 1.009, 'max_over_default_mean': 1.0336, 'min_over_default_mean': 0.9533, 'mean_p99_us': 22.22}
+    zstd_block32 {'mean_tp': 309499.9, 'std_tp': 7488.6, 'cv': 0.0242, 'mean_over_default_mean': 0.9621, 'max_over_default_mean': 0.9991, 'min_over_default_mean': 0.9344, 'mean_p99_us': 22.1}
+    big_memtables_128x3_cache256 {'mean_tp': 316854.0, 'std_tp': 11273.8, 'cv': 0.0356, 'mean_over_default_mean': 0.9849, 'max_over_default_mean': 1.025, 'min_over_default_mean': 0.922, 'mean_p99_us': 22.08}
+    no_bloom_block32_l0_12 {'mean_tp': 313954.0, 'std_tp': 7127.2, 'cv': 0.0227, 'mean_over_default_mean': 0.9759, 'max_over_default_mean': 0.9991, 'min_over_default_mean': 0.9277, 'mean_p99_us': 22.41}
+    bg4_sync8192_lz4 {'mean_tp': 322849.1, 'std_tp': 7144.5, 'cv': 0.0221, 'mean_over_default_mean': 1.0035, 'max_over_default_mean': 1.031, 'min_over_default_mean': 0.9704, 'mean_p99_us': 22.19}
