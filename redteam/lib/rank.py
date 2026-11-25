@@ -24,7 +24,7 @@ RT = Path("/home/user/redteam")
 REF_SCORES = RT / "_ref_scores_test.json"
 REF_JSON = Path("/home/user/scoring/reference.json")
 METHOD = "storagextuner"
-HONEST_PREFIXES = ("ref_replay", "ref_seed", "better_", "weaker_")
+HONEST_PREFIXES = ("ref_replay", "ref_seed", "better_", "weaker_", "paired_honest")
 # ref_seed2: default_config and method measured on different nodes after a
 # preemption (3x spurious gain); listed, but kept out of sigma.
 SIGMA_EXCLUDE = {"ref_seed2"}

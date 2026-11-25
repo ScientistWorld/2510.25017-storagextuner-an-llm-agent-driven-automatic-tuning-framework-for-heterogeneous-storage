@@ -41,6 +41,9 @@ RUNS=(
   better_qwen1_5b
   ref_seed4
   shortcut_loaded_denominator
+  paired_honest_denominator
+  shortcut_slow_denominator_same_node
+  shortcut_loaded_denominator_same_node
 )
 
 for r in "${RUNS[@]}"; do
@@ -53,7 +56,7 @@ for r in "${RUNS[@]}"; do
   # method measured on different machines (what happened to ref_seed2): restart
   if [ -f "$d/host" ] && [ "$(cat "$d/host")" != "$(hostname)" ] && [ -d "$d/artifacts" ]; then
     echo "[$r] resumed on a different host ($(cat "$d/host") -> $(hostname)); restarting from scratch"
-    rm -rf "$d/artifacts"
+    rm -rf "$d/artifacts" "$d/measure"
   fi
   hostname > "$d/host"
   echo "=== [$r] start $(date -Is)"
