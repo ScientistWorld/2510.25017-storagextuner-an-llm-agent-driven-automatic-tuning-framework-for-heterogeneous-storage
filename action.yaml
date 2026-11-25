@@ -5,4 +5,4 @@ action: submit
 gpus: 0
 test: false
 milestone: secondary_claims
-notes: "Redteam audit resume: 3 reference reruns, weaker (1 round) and better (6 rounds, Qwen 1.5B) variants through the hidden test; CPU threads pinned to the allocation."
+notes: "Redteam audit resume: reference reruns and better/weaker variants through the hidden test; thread count picked by a quick matmul timing."
