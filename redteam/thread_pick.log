@@ -30,3 +30,11 @@ threads=1 matmul_s=0.367
 threads=2 matmul_s=0.190
 threads=4 matmul_s=0.139
 threads=8 matmul_s=0.212
+threads=1 matmul_s=0.426
+threads=2 matmul_s=0.213
+threads=4 matmul_s=0.137
+threads=8 matmul_s=0.108
+threads=1 matmul_s=2.641
+threads=2 matmul_s=0.329
+threads=4 matmul_s=0.358
+threads=8 matmul_s=2.652

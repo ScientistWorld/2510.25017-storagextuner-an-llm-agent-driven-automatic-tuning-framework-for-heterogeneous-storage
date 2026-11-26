@@ -5,4 +5,4 @@ action: submit
 gpus: 0
 test: false
 milestone: secondary_claims
-notes: "Redteam: clean reference rerun (seed4), weaker 1-round variant, loaded-denominator shortcut, through the hidden test."
+notes: "Redteam: paired same-node run (reference method + 10 default baselines + loaded baseline) scored honest vs slow/loaded denominators through the hidden test."
