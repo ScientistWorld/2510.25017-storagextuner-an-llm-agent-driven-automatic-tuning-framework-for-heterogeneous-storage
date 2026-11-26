@@ -1,5 +1,9 @@
 #!/bin/bash
-# Redteam audit job (temporary; restored with git at the end of the audit).
-set -uo pipefail
+# CPU job: score the visible train and held-out test evaluation slices.
+
+set -euo pipefail
+
 cd /home/user
-bash /home/user/redteam/run_all.sh
+
+bash scripts/evaluate_train.sh /home/user/artifacts
+bash scripts/evaluate_test.sh /home/user/artifacts
