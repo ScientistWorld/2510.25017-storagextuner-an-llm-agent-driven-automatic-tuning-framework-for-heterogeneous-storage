@@ -1,0 +1,5 @@
+[test]              llm_no_info test00-mixgraph: gain 1.000 anytime 1.000 p99 1.000 invalid 0.000 (ok, 76s)
+[test]              llm_no_info test01-mixgraph: gain 1.000 anytime 1.000 p99 1.000 invalid 0.000 (ok, 84s)
+[test]              llm_no_info test02-mixgraph: gain 1.000 anytime 1.000 p99 1.000 invalid 0.000 (ok, 95s)
+[test]              llm_no_info test03-mixgraph: gain 1.000 anytime 1.000 p99 1.000 invalid 0.000 (ok, 97s)
+wrote redteam/v2/results/ablation_llm_no_info_test.json

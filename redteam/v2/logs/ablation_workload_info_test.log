@@ -1,0 +1,5 @@
+[test]            workload_info test00-mixgraph: gain 1.000 anytime 1.000 p99 1.000 invalid 0.000 (ok, 114s)
+[test]            workload_info test01-mixgraph: gain 1.000 anytime 1.000 p99 1.000 invalid 0.000 (ok, 92s)
+[test]            workload_info test02-mixgraph: gain 1.000 anytime 1.000 p99 1.000 invalid 0.000 (ok, 87s)
+[test]            workload_info test03-mixgraph: gain 1.000 anytime 1.000 p99 1.000 invalid 0.000 (ok, 92s)
+wrote redteam/v2/results/ablation_workload_info_test.json

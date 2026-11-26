@@ -1,0 +1,5 @@
+[test]          static_insights test00-mixgraph: gain 3.352 anytime 2.861 p99 1.634 invalid 0.600 (ok, 174s)
+[test]          static_insights test01-mixgraph: gain 3.027 anytime 2.395 p99 1.951 invalid 0.333 (ok, 182s)
+[test]          static_insights test02-mixgraph: gain 3.708 anytime 2.603 p99 1.432 invalid 0.600 (ok, 202s)
+[test]          static_insights test03-mixgraph: gain 3.957 anytime 3.292 p99 2.362 invalid 0.000 (ok, 186s)
+wrote redteam/v2/results/ablation_static_insights_test.json

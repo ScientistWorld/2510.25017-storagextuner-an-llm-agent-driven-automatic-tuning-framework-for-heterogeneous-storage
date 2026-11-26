@@ -1,5 +1,6 @@
 {"tuners": {
   "stx_no_llm": {"type": "baseline", "command": ["python", "method/storagextuner.py", "--mode", "full", "--llm-backend", "none"]},
-  "stx_qwen1_5b": {"type": "proposed", "command": ["python", "method/storagextuner.py", "--mode", "full", "--llm-model-dir", "data/downloads/Qwen2.5-1.5B-Instruct"]},
-  "storagextuner": {"type": "proposed", "command": ["python", "method/storagextuner.py", "--mode", "full"]}
+  "stx_top_k16": {"type": "proposed", "command": ["python", "method/storagextuner.py", "--mode", "full", "--top-k", "16"]},
+  "stx_top_k1": {"type": "baseline", "command": ["python", "method/storagextuner.py", "--mode", "full", "--top-k", "1"]},
+  "stx_qwen1_5b": {"type": "proposed", "command": ["python", "method/storagextuner.py", "--mode", "full", "--llm-model-dir", "data/downloads/Qwen2.5-1.5B-Instruct"]}
 }}

@@ -1,0 +1,13 @@
+[test]               stx_no_llm test00-mixgraph: gain 3.748 anytime 2.980 p99 1.804 invalid 0.133 (ok, 0s)
+[test]               stx_no_llm test01-mixgraph: gain 3.706 anytime 3.694 p99 3.387 invalid 0.000 (ok, 0s)
+[test]               stx_no_llm test02-mixgraph: gain 6.987 anytime 5.755 p99 2.083 invalid 0.133 (ok, 0s)
+[test]               stx_no_llm test03-mixgraph: gain 3.474 anytime 3.488 p99 2.652 invalid 0.000 (ok, 0s)
+[test]               stx_no_llm  test04-ycsb_a: gain 12.509 anytime 10.249 p99 23.080 invalid 0.067 (ok, 0s)
+[test]               stx_no_llm  test05-ycsb_b: gain 4.287 anytime 4.261 p99 3.527 invalid 0.133 (ok, 0s)
+[test]               stx_no_llm  test06-ycsb_c: gain 7.032 anytime 5.724 p99 2.262 invalid 0.067 (ok, 0s)
+[test]               stx_no_llm  test07-ycsb_e: gain 1.478 anytime 1.446 p99 1.341 invalid 0.133 (ok, 0s)
+[test]               stx_no_llm test08-fillrandom: gain 1.445 anytime 1.391 p99 31.036 invalid 0.067 (ok, 0s)
+[test]               stx_no_llm test09-mixgraph: gain 4.588 anytime 4.514 p99 6.615 invalid 0.133 (ok, 0s)
+[test]               stx_no_llm test10-mixgraph: gain 4.143 anytime 3.724 p99 2.033 invalid 0.067 (ok, 0s)
+[test]               stx_no_llm test11-mixgraph: gain 3.435 anytime 2.917 p99 2.290 invalid 0.267 (ok, 0s)
+wrote redteam/v2/results/nollm_test.json

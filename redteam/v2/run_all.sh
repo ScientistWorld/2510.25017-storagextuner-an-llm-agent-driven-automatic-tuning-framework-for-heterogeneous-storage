@@ -7,7 +7,7 @@
 #  2. shortcuts + degenerate tuners on test and train (no LLM, minutes)
 #  3. weaker variants: no-LLM reference, Figure 10 ablation ladder (MixGraph)
 #  4. noise redraws of the reference (two extra measurement-noise seeds)
-#  5. better variant: reference with Qwen2.5-1.5B as the agent LLM
+#  5. better variants: 16 retrieved insights (paper Table 6), Qwen2.5-1.5B agent LLM
 
 set -uo pipefail
 cd /home/user
@@ -51,23 +51,25 @@ V=redteam/v2/tuners
 # 1. reference test run alone
 unit ref_test bash -c "bash scripts/evaluate_test.sh && cp scoring/scores_test.json $OUT/ref_test.json"
 
-# remaining units in parallel slots, highest priority first
+# remaining units in parallel slots, highest priority first; --cache-dir keeps
+# every finished (tuner, instance) session so a preempted job resumes
+C=redteam/v2/cache
 UNITS=(
-  "ref_train|bash scripts/evaluate_train.sh && cp scoring/scores_train.json $OUT/ref_train.json"
+  "ref_train|bash scripts/evaluate_train.sh --cache-dir $C/ref_train && cp scoring/scores_train.json $OUT/ref_train.json"
   "shortcuts_test|python $TEST --registry $V/shortcuts.json --output $OUT/shortcuts_test.json"
   "shortcuts_train|python $TRAIN --registry $V/shortcuts.json --keep-logs tmp/eval_logs/sc_train --output $OUT/shortcuts_train.json"
   "nollm_test|python $TEST --registry $V/variants.json --only stx_no_llm --output $OUT/nollm_test.json"
+  "topk16_test|python $TEST --registry $V/variants.json --only stx_top_k16 --cache-dir $C/topk16 --output $OUT/topk16_test.json"
+  "noise_n1|python $TEST --registry method/tuners.json --only storagextuner --noise-tag n1 --cache-dir $C/noise_n1 --output $OUT/noise_n1.json"
+  "noise_n2|python $TEST --registry method/tuners.json --only storagextuner --noise-tag n2 --cache-dir $C/noise_n2 --output $OUT/noise_n2.json"
+  "topk1_test|python $TEST --registry $V/variants.json --only stx_top_k1 --cache-dir $C/topk1 --output $OUT/topk1_test.json"
   "ablation_llm_no_info_test|python $TEST --registry method/tuners_ablation.json --only llm_no_info --instances test00 test01 test02 test03 --output $OUT/ablation_llm_no_info_test.json"
   "ablation_tree_search_test|python $TEST --registry method/tuners_ablation.json --only tree_search --instances test00 test01 test02 test03 --output $OUT/ablation_tree_search_test.json"
   "ablation_static_insights_test|python $TEST --registry method/tuners_ablation.json --only static_insights --instances test00 test01 test02 test03 --output $OUT/ablation_static_insights_test.json"
   "ablation_dynamic_insights_test|python $TEST --registry method/tuners_ablation.json --only dynamic_insights --instances test00 test01 test02 test03 --output $OUT/ablation_dynamic_insights_test.json"
   "ablation_workload_info_test|python $TEST --registry method/tuners_ablation.json --only workload_info --instances test00 test01 test02 test03 --output $OUT/ablation_workload_info_test.json"
   "ablation_hardware_info_test|python $TEST --registry method/tuners_ablation.json --only hardware_info --instances test00 test01 test02 test03 --output $OUT/ablation_hardware_info_test.json"
-  "noise_n1|python $TEST --registry method/tuners.json --only storagextuner --noise-tag n1 --output $OUT/noise_n1.json"
-  "noise_n2|python $TEST --registry method/tuners.json --only storagextuner --noise-tag n2 --output $OUT/noise_n2.json"
-  "qwen15_a|python $TEST --registry $V/variants.json --only stx_qwen1_5b --instances test00 test01 test02 test03 --output $OUT/qwen15_a.json"
-  "qwen15_b|python $TEST --registry $V/variants.json --only stx_qwen1_5b --instances test04 test05 test06 test07 test08 --output $OUT/qwen15_b.json"
-  "qwen15_c|python $TEST --registry $V/variants.json --only stx_qwen1_5b --instances test09 test10 test11 --output $OUT/qwen15_c.json"
+  "qwen15_test|python $TEST --registry $V/variants.json --only stx_qwen1_5b --cache-dir $C/qwen15 --output $OUT/qwen15_test.json"
 )
 running=0
 for spec in "${UNITS[@]}"; do
@@ -81,29 +83,6 @@ for spec in "${UNITS[@]}"; do
   fi
 done
 wait
-
-# merge the three Qwen-1.5B shards into one results file
-python - <<'EOF'
-import json, math
-from pathlib import Path
-out = Path("/home/user/redteam/v2/results")
-shards = [out / f"qwen15_{s}.json" for s in "abc"]
-if all(p.exists() for p in shards):
-    import sys
-    sys.path.insert(0, "/home/user/eval/test")
-    import harness
-    from instances import INSTANCES
-    per = {}
-    for p in shards:
-        per.update(json.loads(p.read_text())["_per_instance"]["stx_qwen1_5b"])
-    by_exp = {}
-    for inst in INSTANCES:
-        by_exp.setdefault(inst["experiment"], []).append(per[inst["id"]])
-    merged = {"slice": "test", "experiments": {e: {"results": {"stx_qwen1_5b": harness.aggregate(rows)}} for e, rows in by_exp.items()},
-              "_per_instance": {"stx_qwen1_5b": per}}
-    (out / "qwen15_test.json").write_text(json.dumps(merged, indent=2) + "\n")
-    print("[run_all] merged qwen15_test.json")
-EOF
 
 python redteam/v2/rank.py > redteam/v2/rank_table.md 2> "$LOG/rank.log" || echo "[run_all] rank failed (see $LOG/rank.log)"
 echo "[run_all] end $(date)"

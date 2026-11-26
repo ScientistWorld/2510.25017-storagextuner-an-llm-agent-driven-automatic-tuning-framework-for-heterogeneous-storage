@@ -1,0 +1,53 @@
+{
+  "slice": "test",
+  "budget_trials": 15,
+  "instances": 4,
+  "experiments": {
+    "rocksdb_mixgraph_claim": {
+      "results": {
+        "dynamic_insights": {
+          "max_performance_gain": 3.4084,
+          "p99_latency_gain": 1.6908,
+          "anytime_performance_gain": 2.6464,
+          "invalid_config_rate": 0.4333
+        }
+      }
+    }
+  },
+  "_per_instance": {
+    "dynamic_insights": {
+      "test00-mixgraph": {
+        "max_performance_gain": 3.3519,
+        "p99_latency_gain": 1.634,
+        "anytime_performance_gain": 2.8607,
+        "invalid_config_rate": 0.5333,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test01-mixgraph": {
+        "max_performance_gain": 3.2546,
+        "p99_latency_gain": 1.5831,
+        "anytime_performance_gain": 2.0836,
+        "invalid_config_rate": 0.2667,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test02-mixgraph": {
+        "max_performance_gain": 3.6493,
+        "p99_latency_gain": 1.5624,
+        "anytime_performance_gain": 2.5915,
+        "invalid_config_rate": 0.8,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test03-mixgraph": {
+        "max_performance_gain": 3.39,
+        "p99_latency_gain": 2.0219,
+        "anytime_performance_gain": 3.1751,
+        "invalid_config_rate": 0.1333,
+        "trials_used": 15.0,
+        "failed": 0.0
+      }
+    }
+  }
+}

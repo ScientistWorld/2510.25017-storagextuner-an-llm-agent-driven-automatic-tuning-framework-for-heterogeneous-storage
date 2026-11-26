@@ -353,7 +353,16 @@ def aggregate(per_instance: list[dict]) -> dict:
 
 
 def evaluate(registry: dict[str, dict], instances: list[dict], budget: int, log_dir: Path,
-             slice_name: str, only: list[str] | None = None, verbose: bool = True) -> dict:
+             slice_name: str, only: list[str] | None = None, verbose: bool = True,
+             cache_dir: Path | None = None) -> dict:
+    """Run and score every (tuner, instance) session.
+
+    cache_dir (optional, for long analysis runs on preemptible nodes) keeps each
+    finished session's scores keyed by tuner command, instance and budget, so a
+    restarted run resumes; scoring is deterministic, so a cached entry equals a rerun.
+    """
+    import hashlib
+
     per: dict[str, dict[str, list[dict]]] = {}
     details: dict[str, dict[str, dict]] = {}
     names = [n for n in registry if not only or n in only]
@@ -361,8 +370,19 @@ def evaluate(registry: dict[str, dict], instances: list[dict], budget: int, log_
         spec = registry[name]
         for inst in instances:
             t0 = time.monotonic()
-            outcome = run_session(spec["command"], inst, budget, log_dir / name / f"{inst['id']}.log")
-            res = score_session(inst, outcome)
+            cache_file = None
+            if cache_dir is not None:
+                key = hashlib.sha1(json.dumps([spec["command"], inst["id"], inst["noise_seed"], budget]).encode()).hexdigest()[:16]
+                cache_file = cache_dir / f"{name}__{inst['id']}__{key}.json"
+            if cache_file is not None and cache_file.exists():
+                res = json.loads(cache_file.read_text())
+                outcome = {"failed": "cached" if res.get("failed") else None}
+            else:
+                outcome = run_session(spec["command"], inst, budget, log_dir / name / f"{inst['id']}.log")
+                res = score_session(inst, outcome)
+                if cache_file is not None:
+                    cache_file.parent.mkdir(parents=True, exist_ok=True)
+                    cache_file.write_text(json.dumps(res))
             per.setdefault(inst["experiment"], {}).setdefault(name, []).append(res)
             details.setdefault(name, {})[inst["id"]] = {k: round(v, 4) for k, v in res.items()}
             if verbose:

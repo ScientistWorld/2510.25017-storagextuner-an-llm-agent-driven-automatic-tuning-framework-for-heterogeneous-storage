@@ -842,8 +842,14 @@ def main() -> None:
     parser.add_argument("--llm-backend", choices=["local", "none"], default="local")
     parser.add_argument("--llm-model-dir", type=Path, default=Path(os.environ.get("STX_LLM_MODEL_DIR", DEFAULT_MODEL)))
     parser.add_argument("--log-dir", type=Path, default=None, help="optional directory for the tuning trace")
+    parser.add_argument("--branch", type=int, default=None, help="override child nodes per expansion (paper Table 5)")
+    parser.add_argument("--top-k", type=int, default=None, help="override retrieved insights per expansion (paper Table 6)")
     args = parser.parse_args()
     oracle = OracleClient(args.task)
+    if args.branch is not None:
+        MODES[args.mode]["branch"] = max(1, args.branch)
+    if args.top_k is not None:
+        MODES[args.mode]["top_k"] = max(0, args.top_k)
     if args.llm_backend == "local":
         if not (args.llm_model_dir / "config.json").exists():
             raise SystemExit(f"missing LLM weights under {args.llm_model_dir}; run scripts/download.sh")

@@ -37,6 +37,7 @@ def main() -> None:
     parser.add_argument("--keep-logs", type=Path, help="keep tuner stdout/stderr logs in this directory")
     parser.add_argument("--noise-tag", default="", help="re-draw measurement noise (noise analysis only)")
     parser.add_argument("--instances", nargs="*", help="only instances whose id contains one of these (analysis runs)")
+    parser.add_argument("--cache-dir", type=Path, help="resume cache of finished sessions (long analysis runs)")
     args = parser.parse_args()
 
     if args.output.exists():
@@ -51,7 +52,8 @@ def main() -> None:
             inst["noise_seed"] = f"{inst['noise_seed']}#{args.noise_tag}"
     log_dir = args.keep_logs or Path(tempfile.mkdtemp(prefix="stx_test_logs_"))
     try:
-        result = harness.evaluate(registry, instances, BUDGET_TRIALS, log_dir, SLICE, only=args.only)
+        result = harness.evaluate(registry, instances, BUDGET_TRIALS, log_dir, SLICE, only=args.only,
+                                  cache_dir=args.cache_dir)
     finally:
         if not args.keep_logs:
             shutil.rmtree(log_dir, ignore_errors=True)

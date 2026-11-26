@@ -1,0 +1,53 @@
+{
+  "slice": "test",
+  "budget_trials": 15,
+  "instances": 4,
+  "experiments": {
+    "rocksdb_mixgraph_claim": {
+      "results": {
+        "llm_no_info": {
+          "max_performance_gain": 1.0,
+          "p99_latency_gain": 1.0,
+          "anytime_performance_gain": 1.0,
+          "invalid_config_rate": 0.0
+        }
+      }
+    }
+  },
+  "_per_instance": {
+    "llm_no_info": {
+      "test00-mixgraph": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test01-mixgraph": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test02-mixgraph": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test03-mixgraph": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      }
+    }
+  }
+}

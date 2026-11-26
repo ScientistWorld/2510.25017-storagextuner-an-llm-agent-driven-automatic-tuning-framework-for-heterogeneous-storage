@@ -1,0 +1,5 @@
+[test]              tree_search test00-mixgraph: gain 1.000 anytime 1.000 p99 1.000 invalid 0.000 (ok, 150s)
+[test]              tree_search test01-mixgraph: gain 1.000 anytime 1.000 p99 1.000 invalid 0.000 (ok, 149s)
+[test]              tree_search test02-mixgraph: gain 1.000 anytime 1.000 p99 1.000 invalid 0.000 (ok, 175s)
+[test]              tree_search test03-mixgraph: gain 1.000 anytime 1.000 p99 1.000 invalid 0.000 (ok, 168s)
+wrote redteam/v2/results/ablation_tree_search_test.json

@@ -1,0 +1,5 @@
+[test]         dynamic_insights test00-mixgraph: gain 3.352 anytime 2.861 p99 1.634 invalid 0.533 (ok, 329s)
+[test]         dynamic_insights test01-mixgraph: gain 3.255 anytime 2.084 p99 1.583 invalid 0.267 (ok, 336s)
+[test]         dynamic_insights test02-mixgraph: gain 3.649 anytime 2.592 p99 1.562 invalid 0.800 (ok, 275s)
+[test]         dynamic_insights test03-mixgraph: gain 3.390 anytime 3.175 p99 2.022 invalid 0.133 (ok, 321s)
+wrote redteam/v2/results/ablation_dynamic_insights_test.json
