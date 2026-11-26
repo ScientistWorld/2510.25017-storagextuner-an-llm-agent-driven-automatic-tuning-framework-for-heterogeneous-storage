@@ -1,6 +1,8 @@
 # Once you set action to 'submit' or 'done', STOP immediately.
 # Do NOT sleep, poll, or wait for jobs. The system reads this file
 # only after your turn ends.
-action: done
+action: pending
+gpus: 0
+test: false
 milestone: secondary_claims
-notes: "Redteam: hidden test only re-reads method-written JSON and the scaled benchmark is noise-dominated; better variants score below the reference, do-nothing ties honest reruns; fabricated/impossible digests, token counters, parity reorder, train-file filtering, stale scores file, slow/loaded baselines and harness patch all outrank the reference. See REDTEAM.md."
+notes: ""
