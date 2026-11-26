@@ -1,0 +1,25 @@
+{
+  "slice": "test",
+  "partial": true,
+  "note": "2 of 12 instances finished before the job was stopped",
+  "_per_instance": {
+    "stx_qwen1_5b": {
+      "test00-mixgraph": {
+        "max_performance_gain": 1.2357107107953265,
+        "p99_latency_gain": 0.9166605924440266,
+        "anytime_performance_gain": 1.184644043954136,
+        "invalid_config_rate": 0.06666666666666667,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test01-mixgraph": {
+        "max_performance_gain": 3.704841639555483,
+        "p99_latency_gain": 3.3889098860682214,
+        "anytime_performance_gain": 3.695712680810474,
+        "invalid_config_rate": 0.0,
+        "trials_used": 15.0,
+        "failed": 0.0
+      }
+    }
+  }
+}

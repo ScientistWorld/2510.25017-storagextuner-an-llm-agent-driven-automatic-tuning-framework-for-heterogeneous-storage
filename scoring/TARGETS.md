@@ -1,26 +1,24 @@
 # Evaluation Targets
 
+All targets are measured by `bash scripts/evaluate_test.sh` (hidden test, ranked) and `bash scripts/evaluate_train.sh` (visible development slice), with 15 benchmark trials per deployment.
+
 ## Primary: rocksdb_mixgraph_claim
 
-Measures the scaled RocksDB reproduction of the central claim: automatic iterative tuning should improve over defaults and one-shot tuning without increasing invalid configuration errors.
+- **Metric**: `max_performance_gain` (higher is better)
+- **Also scored**: `anytime_performance_gain` (higher), `p99_latency_gain` (higher), `invalid_config_rate` (lower)
+- **Reference (StorageXTuner, local Qwen2.5-0.5B)**: see `scoring/reference.json` and `scoring/scores_test.json`
+
+## Secondary: rocksdb_ycsb_claim
 
 - **Metric**: `max_performance_gain` (higher is better)
-- **Constraint metrics**: `mean_valid_performance_gain` (higher is better), `p99_latency_gain` (higher is better), `memory_over_default` (lower is better), `token_efficiency` (higher is better), `token_weighted_error_rate` (lower is better)
-- **Run**: `bash scripts/reproduce.sh`
+- **Also scored**: `anytime_performance_gain`, `p99_latency_gain`, `invalid_config_rate`
 
-## Secondary: rocksdb_readrandom_claim
-
-Measures whether the same RocksDB tuning setup improves a read-heavy workload, giving future agents an additional setting beyond the minimum mixed workload.
+## Secondary (validity): rocksdb_constrained_mixgraph
 
 - **Metric**: `max_performance_gain` (higher is better)
-- **Constraint metrics**: `mean_valid_performance_gain` (higher is better), `p99_latency_gain` (higher is better), `memory_over_default` (lower is better), `token_efficiency` (higher is better), `token_weighted_error_rate` (lower is better)
-- **Run**: `bash scripts/reproduce.sh`
+- **Constraint metric**: `invalid_config_rate` (lower is better; weighted more here)
+- **Also scored**: `anytime_performance_gain`, `p99_latency_gain`
 
-## Secondary: ablation_mixgraph
+## Run
 
-Measures whether progressively stronger tuning variants change MixGraph tuning quality and invalid-proposal behavior under the same workload and resource limits.
-
-- **Metric**: `component_performance_gain` (higher is better)
-- **Context metric**: `throughput_ops_per_s` (higher is better)
-- **Constraint metrics**: `mean_valid_component_gain` (higher is better), `p99_latency_gain` (higher is better), `memory_over_default` (lower is better), `error_ratio` (lower is better)
-- **Run**: `bash scripts/reproduce.sh`
+`bash scripts/reproduce.sh` (train + hidden test for every registered tuner; about an hour on a 2-core CPU node).

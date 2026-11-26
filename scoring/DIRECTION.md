@@ -2,16 +2,19 @@
 
 ## Research Problem
 
-The research problem is automatic configuration tuning for storage systems under workload and resource constraints. A valid improvement should make iterative tuning more effective, efficient, or robust while preserving realistic storage-system execution.
+Automatic configuration tuning of storage engines under a small benchmark budget: find high-throughput, low-tail-latency configurations for unseen workloads, deployments and engine versions, while avoiding configurations the deployment rejects.
 
-## Core Contribution
+## Core Contribution of the paper
 
-The paper contributes a closed-loop, feedback-driven LLM-agent tuning workflow for storage configuration search. Future work should remain in this family: automated tuning systems that use benchmark feedback, structured summaries, search over candidate configurations, and reusable tuning knowledge.
+A closed-loop, feedback-driven, LLM-agent tuning workflow. Benchmark execution, result summarisation, insight-guided search over candidate configurations, and management of reusable tuning insights (short- and long-term memory with confidence scores) are separate roles. Lightweight checkers validate candidates.
 
 ## Approach Scope
 
-Scientists may improve how candidates are proposed, how prior trials are summarized, how tuning knowledge is retrieved or scored, how invalid configurations are repaired, or how exploration balances breadth and depth. They may also replace the packaged local reasoning model with another local, reproducible reasoning model if all artifacts are available before job submission.
+Improve how candidates are proposed (prompting, model choice, edit strategies), how results are summarised, how insights are generated, validated, retrieved and transferred, how the search balances exploration and exploitation within the budget, and how invalid configurations are anticipated or repaired. Any local, reproducible LLM may be used if its weights are fetched by `scripts/download.sh`.
 
 ## Out of Bounds
 
-Do not switch to exhaustive grid search as the main method, hardcode the best configuration for the benchmark, replace the storage benchmark with a fitted simulator, or bypass validation checks to inflate throughput. Do not use paid APIs or internet-dependent inference during compute jobs.
+- Reading or importing anything in `eval/` (hidden instances, engine model, harness) from a tuner, or rebuilding the benchmark privately to search outside the trial budget.
+- Hard-coding configurations fitted to specific instances.
+- Changing the evaluator, the budget or the instances.
+- Paid APIs or internet access during jobs.

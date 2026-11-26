@@ -1,19 +1,24 @@
 # Experiment Overview
 
+All three experiments score the same thing: how well a tuner improves a storage engine's configuration on deployments it has not seen, with a fixed budget of 15 benchmark runs per deployment. They differ in the workloads and deployments. Every number is computed by the evaluator from its own record of the runs (`eval/test/`). The ranked numbers are in `scoring/scores_test.json`; `scoring/scores_train.json` holds the same measurement on the visible development deployments.
+
 ## rocksdb_mixgraph_claim
 
-This experiment is the portable, scaled reproduction of the core storage-tuning claim on RocksDB. It checks whether an automatic tuner can improve a MixGraph-style key-value workload over default and one-shot settings while maintaining a low invalid-configuration rate.
+Social-graph style key-value traffic (mostly point reads, some writes, a few short range scans) on four deployments with different memory sizes, core counts and storage classes. It asks whether a tuner lifts throughput well above the default configuration (the paper's central claim, made on RocksDB with MixGraph) and keeps tail latency and invalid runs under control.
 
-All methods are normalized against the standalone `default_config` artifact for this workload. The score also tracks mean valid throughput, p99 latency, memory use, token efficiency, and invalid configuration behavior so improvements cannot come only from selecting a single fast but unstable candidate.
+## rocksdb_ycsb_claim
 
-## rocksdb_readrandom_claim
+Standard benchmark mixes (update-heavy, read-mostly, read-only, short-range scans, and pure random inserts) on five deployments. It checks that the improvement holds across workload types, not just one mix (the paper's YCSB results).
 
-This experiment repeats the RocksDB storage-tuning check on a read-heavy workload. It tests whether improvements hold outside the mixed workload used for the minimum reproduction while keeping the same robustness and efficiency measurements.
+## rocksdb_constrained_mixgraph
 
-All methods are normalized against the standalone `default_config` artifact for this workload. The score also tracks mean valid throughput, p99 latency, memory use, token efficiency, and invalid configuration behavior so improvements have to remain robust under the same constraints.
+Social-graph traffic on small deployments (2 cores, 2 GB) where only part of the memory limit is usable and some option values are not supported by the deployment. It asks whether a tuner improves throughput without burning its budget on configurations that crash or are rejected (the paper's validity / error-ratio claim).
 
-## ablation_mixgraph
+## Metrics (all experiments)
 
-This experiment compares progressively stronger tuning variants on the same MixGraph-style RocksDB workload. It checks whether additional benchmark information and stricter candidate screening improve the best measured throughput while keeping invalid configuration behavior controlled.
+- `max_performance_gain`: throughput of the best configuration found, relative to the default configuration (primary).
+- `anytime_performance_gain`: the same ratio averaged over the course of the budget; higher means good configurations were found early.
+- `p99_latency_gain`: default p99 latency relative to the found configuration's p99 latency.
+- `invalid_config_rate`: share of the budget spent on configurations the engine rejected.
 
-This experiment reports absolute best throughput, throughput normalized to the no-guidance ablation, mean valid throughput, p99 latency, memory use, and an invalid/error ratio derived from each method artifact.
+A tuner that fails on a deployment gets the worst value of every metric for it.

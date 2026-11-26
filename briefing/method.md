@@ -32,3 +32,15 @@ Secondary claims:
 - Dynamic insight management improves search quality compared with static or absent insights.
 - Moderate tree-search branching and a moderate number of retrieved insights provide the best performance-efficiency trade-off.
 - Larger or stronger reasoning-capable LLMs improve tuning quality, but framework structure is a major contributor to robustness.
+
+## Implementation in this gym (`method/storagextuner.py`)
+
+- **Executor**: sends a configuration to the evaluator's benchmark oracle (`data/tuning_oracle.py`); one trial per run.
+- **Extractor**: builds the performance digest from the oracle's reply (throughput, p99, cache hit ratios, device reads/op, write amplification, stalls, utilisation, memory) and adds a rule-based bottleneck summary. Abnormal values are rejected. The paper's LLM-generated log parser is not needed because the oracle's output is already structured.
+- **Searcher**: tree search, 3 child nodes per expansion (paper default). Children come from (a) the top retrieved insight applied as an edit, with the first expansion combining several insights and memory knobs jumping to a share of the memory budget, as in the paper's Figure 3, and (b) LLM-proposed edits of the current node ("edit, don't create"). An LLM picks the node to expand next, with a guard that overrides picks far below the best measured node. The search backtracks to the best node after three flat rounds.
+- **Checker (validation)**: schema and domain constraints (slowdown trigger >= compaction trigger, merge count < buffer count), and a memory-budget estimate calibrated by the memory the benchmark reports. It lowers its budget after an out-of-memory kill and blacklists option values the deployment reported as unsupported.
+- **Reflector**: STM/LTM insights with confidence scores. Static LTM insights are generic RocksDB tuning knowledge. Dynamic insights come from the LLM and from parent→child deltas. A rule-based validator up/down-votes every insight against measured outcomes, promoting to LTM at confidence >= 0.72 and demoting below 0.3. Top-k retrieval (k = 8) scores each insight by contextual similarity × confidence; the context is the workload mix plus the current node's bottleneck.
+- **LLM**: local Qwen2.5-0.5B-Instruct, greedy decoding, CPU, 2 threads (the paper uses GPT-4o).
+- **Modes**: `full` (registered as `storagextuner`); `llm_default` (one-shot LLM, registered baseline); the Figure 10 ladder `no_info`, `workload_info`, `hardware_info`, `tree_search`, `static_insights`, `dynamic_insights` (`method/tuners_ablation.json`). `--branch` and `--top-k` reproduce Tables 5/6.
+
+Known limitation: at 0.5B parameters the LLM's proposals almost never survive extraction and deduplication as new candidates. The measured gains of the reference come from the insight-guided search, the checker and the Reflector. A run with the LLM switched off (`--llm-backend none`) scores the same within noise.

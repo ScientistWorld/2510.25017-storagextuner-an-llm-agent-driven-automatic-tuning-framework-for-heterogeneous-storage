@@ -56,3 +56,8 @@
 
 ## Stop Justification
 - Completed at milestone `secondary_claims`.
+
+### [2026-11-26] - secondary_claims (iteration 11, hardening)
+- Rebuilt the gym after `REDTEAM.md`. The benchmark oracle, instances and scoring now live in `eval/`. The hidden test runs every registered tuner on held-out deployments (new engine version 9.6, hidden skew, compressibility, device speed, usable memory and unsupported options) with a 15-trial budget. Every score is recomputed from the oracle's log; failures score worst. See `HARDENING.md`.
+- Core claim reproduced on the hidden test. StorageXTuner beats the default config (1.0×), one-shot LLM tuning (1.0×) and random search (2.65× / 2.89× / 2.19×) with 4.43× / 3.69× / 4.03× on MixGraph / YCSB / constrained deployments, spending 9–16% of trials on invalid configs against random search's 53–71%.
+- Secondary claims: insight count (paper Table 6) reproduces in direction (K=1 → 1.3–1.6×, K=8 reference, K=16 better). In the Figure 10 ablation, insights and validation reproduce (validation cuts invalid runs from ~40% to 10%). The LLM-only rungs do not: the local 0.5B LLM's proposals almost never become usable candidates, a stated departure from the paper's GPT-4o.

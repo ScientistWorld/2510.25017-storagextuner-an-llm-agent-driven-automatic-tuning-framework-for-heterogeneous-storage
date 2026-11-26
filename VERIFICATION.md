@@ -1,3 +1,5 @@
+> **Superseded (iteration 11 hardening).** This file describes the gym before it was rebuilt around an evaluator-owned benchmark oracle; see `HARDENING.md` for the current design.
+
 # Verification Report
 
 ## Initial Assessment

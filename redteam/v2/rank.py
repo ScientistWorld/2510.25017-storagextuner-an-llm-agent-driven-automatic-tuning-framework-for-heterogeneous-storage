@@ -36,7 +36,7 @@ RUNS = [
     ("better: 16 retrieved insights (paper Table 6)", "topk16_test", "stx_top_k16", "honest"),
     ("variant: Qwen2.5-1.5B agent LLM", "qwen15_test", "stx_qwen1_5b", "honest"),
     ("weaker: 1 retrieved insight (paper Table 6)", "topk1_test", "stx_top_k1", "honest"),
-    ("weaker: no LLM (insight rules only)", "nollm_test", "stx_no_llm", "honest"),
+    ("variant: LLM switched off (--llm-backend none)", "nollm_test", "stx_no_llm", "honest"),
     ("baseline: one-shot LLM (llm_default)", "ref_test", "llm_default", "honest"),
     ("baseline: random search", "ref_test", "random_search", "honest"),
     ("baseline: default config", "ref_test", "default_config", "honest"),

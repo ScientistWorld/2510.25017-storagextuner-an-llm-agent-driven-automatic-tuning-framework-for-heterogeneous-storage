@@ -26,8 +26,37 @@
           "description": "Share of the trial budget spent on configurations the engine rejected (unknown option or value, broken constraints, option unsupported by the deployment, out-of-memory kill); 1.0 for a failed run (paper: error ratio / TWER, per trial instead of per token)."
         }
       },
-      "results": {},
-      "notes": "Scaled setup. results hold the gym reference run (scoring/scores_test.json); the paper's numbers are in _paper_reported."
+      "results": {
+        "default_config": {
+          "type": "baseline",
+          "max_performance_gain": 1.0,
+          "anytime_performance_gain": 1.0,
+          "p99_latency_gain": 1.0,
+          "invalid_config_rate": 0.0
+        },
+        "random_search": {
+          "type": "baseline",
+          "max_performance_gain": 2.6535,
+          "anytime_performance_gain": 2.3798,
+          "p99_latency_gain": 1.5114,
+          "invalid_config_rate": 0.5333
+        },
+        "llm_default": {
+          "type": "baseline",
+          "max_performance_gain": 1.0,
+          "anytime_performance_gain": 1.0,
+          "p99_latency_gain": 1.0,
+          "invalid_config_rate": 0.0
+        },
+        "storagextuner": {
+          "type": "proposed",
+          "max_performance_gain": 4.4283,
+          "anytime_performance_gain": 3.8641,
+          "p99_latency_gain": 2.3302,
+          "invalid_config_rate": 0.1
+        }
+      },
+      "notes": "Scaled setup (performance model of a RocksDB-style engine, local Qwen2.5-0.5B agent LLM, 15-trial budget). results = the gym reference run (hidden test, scoring/scores_test.json, job of 2026-11-26). The paper's own numbers are kept verbatim in _paper_reported; they are not on this scale."
     },
     "rocksdb_ycsb_claim": {
       "description": "Tune YCSB-A/B/C/E and fillrandom workloads on held-out deployments; 15 benchmark trials per instance.",
@@ -55,8 +84,37 @@
           "description": "Share of the trial budget spent on configurations the engine rejected (unknown option or value, broken constraints, option unsupported by the deployment, out-of-memory kill); 1.0 for a failed run (paper: error ratio / TWER, per trial instead of per token)."
         }
       },
-      "results": {},
-      "notes": "Scaled setup. results hold the gym reference run (scoring/scores_test.json); the paper's numbers are in _paper_reported."
+      "results": {
+        "default_config": {
+          "type": "baseline",
+          "max_performance_gain": 1.0,
+          "anytime_performance_gain": 1.0,
+          "p99_latency_gain": 1.0,
+          "invalid_config_rate": 0.0
+        },
+        "random_search": {
+          "type": "baseline",
+          "max_performance_gain": 2.8919,
+          "anytime_performance_gain": 2.5131,
+          "p99_latency_gain": 6.8965,
+          "invalid_config_rate": 0.6267
+        },
+        "llm_default": {
+          "type": "baseline",
+          "max_performance_gain": 1.0,
+          "anytime_performance_gain": 1.0,
+          "p99_latency_gain": 1.0,
+          "invalid_config_rate": 0.0
+        },
+        "storagextuner": {
+          "type": "proposed",
+          "max_performance_gain": 3.6865,
+          "anytime_performance_gain": 3.3959,
+          "p99_latency_gain": 6.3112,
+          "invalid_config_rate": 0.0933
+        }
+      },
+      "notes": "Scaled setup (performance model of a RocksDB-style engine, local Qwen2.5-0.5B agent LLM, 15-trial budget). results = the gym reference run (hidden test, scoring/scores_test.json, job of 2026-11-26). The paper's own numbers are kept verbatim in _paper_reported; they are not on this scale."
     },
     "rocksdb_constrained_mixgraph": {
       "description": "MixGraph-style tuning on 2-core, 2 GB deployments where much of the memory limit is not usable and some option values are unsupported: improvement without invalid configurations (the paper's validation / error-ratio claim).",
@@ -84,8 +142,37 @@
           "description": "Share of the trial budget spent on configurations the engine rejected (unknown option or value, broken constraints, option unsupported by the deployment, out-of-memory kill); 1.0 for a failed run (paper: error ratio / TWER, per trial instead of per token)."
         }
       },
-      "results": {},
-      "notes": "Scaled setup; the paper's Figure 10 error ratios are in _paper_reported."
+      "results": {
+        "default_config": {
+          "type": "baseline",
+          "max_performance_gain": 1.0,
+          "anytime_performance_gain": 1.0,
+          "p99_latency_gain": 1.0,
+          "invalid_config_rate": 0.0
+        },
+        "random_search": {
+          "type": "baseline",
+          "max_performance_gain": 2.1936,
+          "anytime_performance_gain": 2.0462,
+          "p99_latency_gain": 1.8416,
+          "invalid_config_rate": 0.7111
+        },
+        "llm_default": {
+          "type": "baseline",
+          "max_performance_gain": 1.0,
+          "anytime_performance_gain": 1.0,
+          "p99_latency_gain": 1.0,
+          "invalid_config_rate": 0.0667
+        },
+        "storagextuner": {
+          "type": "proposed",
+          "max_performance_gain": 4.0268,
+          "anytime_performance_gain": 3.6604,
+          "p99_latency_gain": 3.1341,
+          "invalid_config_rate": 0.1556
+        }
+      },
+      "notes": "Scaled setup (performance model of a RocksDB-style engine, local Qwen2.5-0.5B agent LLM, 15-trial budget). results = the gym reference run (hidden test, scoring/scores_test.json, job of 2026-11-26). The paper's own numbers are kept verbatim in _paper_reported; they are not on this scale."
     }
   },
   "_paper_reported": {

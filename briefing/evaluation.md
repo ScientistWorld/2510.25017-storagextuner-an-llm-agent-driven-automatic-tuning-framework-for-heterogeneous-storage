@@ -1,36 +1,37 @@
 # Evaluation
 
-## Metrics
+## Protocol
 
-Use benchmark-specific performance metrics plus tuning-efficiency and robustness metrics.
+Every tuner registered in `baseline/tuners.json` or `method/tuners.json` is started once per instance as
 
-- **Throughput**: operations per second, kops/s, transactions per second, or benchmark-specific throughput. Higher is better.
-- **Latency**: p99 latency or query runtime, depending on benchmark. Lower is better.
-- **Cache hit ratio**: fraction of cache lookups served from cache. Higher is better.
-- **Max Performance Gain (MPG)**: peak performance normalized to the baseline performance for that task. Higher is better.
-- **Token Cost to 95% Max Performance (TC95)**: total LLM tokens consumed before reaching 95% of the best observed performance. Lower is better.
-- **Token Efficiency (TE)**: performance gain per 1,000 LLM tokens. Higher is better.
-- **Token-Weighted Error Rate (TWER)**: invalid or error-prone configurations per 1,000 LLM tokens. Lower is better.
+    <command> --task <task.json>
 
-Invalid configurations include syntax errors, unrecognized options, resource-limit violations, benchmark execution failures, or unsafe settings rejected by the evaluation harness.
+and talks to the evaluator's benchmark oracle through two pipes (client: `data/tuning_oracle.py`). The evaluator owns the benchmark, the instances, the trial budget (15 runs per instance) and every number that is scored. It records which configurations were run and in which order. It never reads files the tuner writes.
 
-## Baselines and Targets
+- `bash scripts/evaluate_train.sh` scores all registered tuners on the visible development instances (`eval/train/`, engine versions 7.10 and 8.8) and writes `scoring/scores_train.json`.
+- `bash scripts/evaluate_test.sh` (no arguments) does the same on the hidden test instances (`eval/test/`), which use other workloads, other hardware and a newer engine version, and writes `scoring/scores_test.json`. Only this file is ranked.
 
-Reference baselines include storage-system defaults and prior autotuning approaches appropriate to the target system:
+The benchmark is a deterministic performance model of a RocksDB-style engine (LSM shape and write amplification, bloom filters, block cache and OS page cache, compression CPU cost, compaction and write stalls, memory accounting with swap and OOM kills, CPU/device contention). No wall-clock time is involved, so results do not depend on machine load. Measurement noise is drawn from a fixed seed per instance and configuration, so every tuner sees the same noise for the same run.
 
-- RocksDB: default configuration, ADOC, Endure, ELMo-Tune, and a one-shot LLM tuning baseline.
-- CacheLib: default configuration and a one-shot LLM tuning baseline.
-- MySQL InnoDB: default configuration, SMAC, DDPG, lambda-Tune, and a one-shot LLM tuning baseline.
-- Cross-version key-value tuning: default configuration, SILK where applicable, and ELMo-Tune where applicable.
+## Metrics (per experiment; aggregated over its instances)
 
-Paper-reported reference values are stored in `scoring/reference.json` for standardized metrics, MixGraph ablations, fillrandom cross-version throughput, child-node sensitivity, and insight-count sensitivity. A strong reproduction should match the direction of these results: improved peak performance, lower tuning cost, fewer invalid configurations, and stable behavior across versions.
+- `max_performance_gain` (primary): true throughput of the tuner's best measured valid configuration divided by the default's true throughput; geometric mean over instances.
+- `anytime_performance_gain`: the same gain for the best configuration found so far, averaged over trials 1..15. It rewards finding good configurations early.
+- `p99_latency_gain`: the default's p99 latency divided by the final configuration's p99 latency; geometric mean.
+- `invalid_config_rate`: share of the trial budget spent on configurations the engine rejected.
 
-## Evaluation Protocol
+"Best measured" uses the noisy measurements the tuner saw (averaged over repeats). The score uses the noise-free value of that configuration, so re-running a configuration to fish for a lucky measurement does not raise the score.
 
-Run each tuning method under the same hardware/resource limits, workload generator, benchmark duration, configuration search space, and tuning budget. The paper reports experiments on a single-node workstation with 2 CPU cores, 4 GB DRAM, and 4 GB swap unless otherwise specified.
+If a tuner exits with an error or breaks the protocol on an instance, that instance gets the worst value of every metric: gains 0, invalid rate 1. Any failure therefore sets the experiment's gains to 0. A tuner that runs nothing gets the default's values: gains of exactly 1.
 
-For key-value stores, evaluate RocksDB with YCSB and MixGraph-style workloads; write-intensive workloads use 50 million key-value pairs, and read-related workloads access at least 20 million key-value pairs with 16-byte keys and 48-byte values. For CacheLib, use write-intensive, read-intensive, and mixed workloads with 50 million operations, average item size 128 bytes, and lookup-to-insert ratios of 1:9, 9:1, and 5:5 respectively. For MySQL InnoDB, use TPC-C and TPC-H with 1 GB and 5 GB databases respectively.
+## Experiments
 
-Average reported benchmark performance over at least three runs. Keep preprocessing, workload generation, resource limits, and validity checks consistent between training/tuning and final evaluation.
+- `rocksdb_mixgraph_claim`: MixGraph-style workloads (83% gets, 14% puts, 3% short scans) on varied deployments.
+- `rocksdb_ycsb_claim`: YCSB-A, B, C and E plus db_bench fillrandom.
+- `rocksdb_constrained_mixgraph`: MixGraph on 2-core, 2 GB deployments where much of the memory limit is unusable and some options are unsupported.
 
-In this packaged scaled reproduction, `eval/evaluate_results.py` computes `max_performance_gain` for every method against the standalone `default_config` artifact for the same engine/workload. This keeps all methods on the same baseline and avoids treating noisy re-measurements of the root node inside a tuning run as separate baselines.
+## Baselines
+
+- `default_config`: the engine's defaults; runs nothing.
+- `random_search`: 15 uniformly random configurations.
+- `llm_default`: one-shot LLM tuning (one prompt, its proposals benchmarked once).
