@@ -1,8 +1,6 @@
 # Once you set action to 'submit' or 'done', STOP immediately.
 # Do NOT sleep, poll, or wait for jobs. The system reads this file
 # only after your turn ends.
-action: submit
-gpus: 0
-test: false
+action: done
 milestone: secondary_claims
-notes: "Resume hardening verification (CPU, per-session resume cache): train reference, K=16/K=1 insight variants, noise redraws, Qwen-1.5B variant. Finished units (hidden-test reference, shortcuts, ablation) are skipped."
+notes: "Gym rebuilt: eval-owned deterministic RocksDB-style oracle, hidden test runs tuners on held-out deployments with a 15-trial budget, all scores recomputed, failures worst; better variant +0.28 rank vs noise ±0.02, all gaming shortcuts below the reference; see HARDENING.md."
