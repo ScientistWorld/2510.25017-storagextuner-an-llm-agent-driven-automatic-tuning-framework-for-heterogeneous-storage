@@ -1,20 +1,34 @@
-"""Scaled StorageXTuner reproduction.
+"""StorageXTuner (scaled reproduction).
 
-Implements the paper's computational loop: Executor -> Extractor -> Searcher,
-with Reflector-managed STM/LTM insights, tree expansion, candidate validation,
-and convergence/token/error accounting.
+The paper's tuning loop with its four agents:
+
+  Executor  - runs a candidate configuration on the sandboxed benchmark
+              (here: the evaluator's benchmark oracle, one trial per run);
+  Extractor - turns the raw benchmark result into a performance digest
+              (metrics + a qualitative bottleneck summary) and rejects
+              abnormal outputs;
+  Searcher  - insight-driven tree search: an LLM proposes child
+              configurations of the current node as edits, a checker
+              validates them (schema, domain constraints, memory budget), the
+              children are benchmarked and the LLM picks the node to expand;
+  Reflector - generates tuning insights from the search records, keeps them
+              in short-term memory (STM) with a confidence score, up/down-votes
+              them against benchmark evidence, promotes validated ones to
+              long-term memory (LTM) and retrieves the top-k by context
+              similarity x confidence for the next proposal.
+
+Ablation modes reproduce the paper's Figure 10 ladder (no info -> workload
+info -> hardware info -> tree search -> static insights -> dynamic insights ->
+validation = full) plus the one-shot LLM-Default baseline.
 """
 
 from __future__ import annotations
 
 import argparse
-import hashlib
 import json
 import math
 import os
 import re
-import shutil
-import subprocess
 import sys
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -22,11 +36,10 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
-from data.benchmark_profiles import BenchmarkProfile, get_profile
+from data.tuning_oracle import BudgetExhausted, OracleClient  # noqa: E402
 
-
-def token_estimate(text: str) -> int:
-    return max(1, math.ceil(len(text.split()) * 1.35))
+DEFAULT_MODEL = ROOT / "data" / "downloads" / "Qwen2.5-0.5B-Instruct"
+MEMORY_KNOBS = ("block_cache_mb", "write_buffer_size_mb", "max_write_buffer_number")
 
 
 def extract_json_object(text: str) -> dict | None:
@@ -43,24 +56,22 @@ def extract_json_object(text: str) -> dict | None:
     return None
 
 
-class LocalLLMAgent:
-    """Offline LLM wrapper used by the StorageXTuner agents.
+# ----------------------------------------------------------------------------
+# LLM backend
+# ----------------------------------------------------------------------------
 
-    The paper uses GPT-4o by default and allows replacing the LLM backend. This
-    reproduction uses a downloaded open-weight instruction model and greedy
-    decoding so compute-node runs remain reproducible and internet-free.
-    """
 
-    def __init__(self, model_dir: Path, log_dir: Path):
+class LocalLLM:
+    """Local open-weight instruction model, greedy decoding (reproducible, offline)."""
+
+    def __init__(self, model_dir: Path, log_path: Path | None = None):
         self.model_dir = model_dir
-        self.log_dir = log_dir
-        self.log_dir.mkdir(parents=True, exist_ok=True)
-        self.call_index = 0
-        self.successes = 0
-        self.failures = 0
+        self.log_path = log_path
+        self.calls = 0
         self.tokens = 0
-        self._tokenizer = None
+        self.parsed = 0
         self._model = None
+        self._tok = None
         self._torch = None
 
     def _load(self):
@@ -69,62 +80,62 @@ class LocalLLMAgent:
         import torch
         from transformers import AutoModelForCausalLM, AutoTokenizer
 
-        if not self.model_dir.exists():
-            raise FileNotFoundError(f"local LLM model directory is missing: {self.model_dir}")
+        # fixed thread count: greedy decoding then gives the same tokens run to run
+        torch.set_num_threads(int(os.environ.get("STX_TORCH_THREADS", "2")))
         self._torch = torch
-        self._tokenizer = AutoTokenizer.from_pretrained(self.model_dir, local_files_only=True)
-        self._model = AutoModelForCausalLM.from_pretrained(self.model_dir, local_files_only=True)
-        device = "cuda" if torch.cuda.is_available() else "cpu"
-        self._model.to(device)
+        self._tok = AutoTokenizer.from_pretrained(self.model_dir, local_files_only=True)
+        self._model = AutoModelForCausalLM.from_pretrained(self.model_dir, local_files_only=True,
+                                                           torch_dtype=torch.float32)
         self._model.eval()
 
-    def generate_json(self, role: str, prompt: str, max_new_tokens: int = 220) -> dict:
+    def ask(self, role: str, prompt: str, max_new_tokens: int) -> tuple[dict | None, str]:
         self._load()
-        assert self._tokenizer is not None and self._model is not None and self._torch is not None
-        messages = [
-            {"role": "system", "content": "You are a careful storage-system tuning agent. Output only valid JSON."},
+        msgs = [
+            {"role": "system", "content": "You are a careful storage-system tuning agent. Answer with JSON only."},
             {"role": "user", "content": prompt},
         ]
-        if getattr(self._tokenizer, "chat_template", None):
-            rendered = self._tokenizer.apply_chat_template(messages, tokenize=False, add_generation_prompt=True)
-        else:
-            rendered = f"System: {messages[0]['content']}\nUser: {prompt}\nAssistant:"
-        inputs = self._tokenizer(rendered, return_tensors="pt").to(self._model.device)
+        text = self._tok.apply_chat_template(msgs, tokenize=False, add_generation_prompt=True)
+        inputs = self._tok(text, return_tensors="pt")
         with self._torch.no_grad():
-            output = self._model.generate(
-                **inputs,
-                do_sample=False,
-                max_new_tokens=max_new_tokens,
-                pad_token_id=self._tokenizer.eos_token_id,
-            )
-        generated = output[0, inputs["input_ids"].shape[1] :]
-        text = self._tokenizer.decode(generated, skip_special_tokens=True)
-        parsed = extract_json_object(text)
-        tokens = int(inputs["input_ids"].shape[1] + generated.shape[0])
-        self.tokens += tokens
-        ok = parsed is not None
-        self.successes += int(ok)
-        self.failures += int(not ok)
-        self.call_index += 1
-        record = {
-            "role": role,
-            "prompt": prompt,
-            "response": text,
-            "parsed": parsed,
-            "tokens": tokens,
-            "success": ok,
-        }
-        (self.log_dir / f"{self.call_index:04d}_{role}.json").write_text(json.dumps(record, indent=2) + "\n")
-        return record
+            out = self._model.generate(**inputs, do_sample=False, max_new_tokens=max_new_tokens,
+                                       temperature=None, top_p=None, top_k=None,
+                                       pad_token_id=self._tok.eos_token_id)
+        gen = out[0, inputs["input_ids"].shape[1]:]
+        response = self._tok.decode(gen, skip_special_tokens=True)
+        parsed = extract_json_object(response)
+        self.calls += 1
+        self.tokens += int(inputs["input_ids"].shape[1] + gen.shape[0])
+        self.parsed += int(parsed is not None)
+        if self.log_path is not None:
+            with open(self.log_path, "a") as f:
+                f.write(json.dumps({"call": self.calls, "role": role, "prompt": prompt,
+                                    "response": response, "parsed": parsed}) + "\n")
+        return parsed, response
+
+
+class NoLLM:
+    """Heuristic backend for quick local checks: every LLM call returns nothing."""
+
+    calls = tokens = parsed = 0
+
+    def ask(self, role: str, prompt: str, max_new_tokens: int) -> tuple[dict | None, str]:
+        return None, ""
+
+
+# ----------------------------------------------------------------------------
+# data structures
+# ----------------------------------------------------------------------------
 
 
 @dataclass
 class Insight:
     text: str
     parameter: str
-    direction: str
-    confidence: float
-    source_nodes: list[str] = field(default_factory=list)
+    direction: str  # "up", "down" or "set"
+    value: object = None
+    confidence: float = 0.5
+    tags: tuple = ()
+    source_nodes: list = field(default_factory=list)
     memory: str = "stm"
 
 
@@ -137,604 +148,716 @@ class Node:
     depth: int = 0
 
 
-class Executor:
-    def __init__(self, run_dir: Path, profile: BenchmarkProfile, workload: str):
-        self.run_dir = run_dir
-        self.profile = profile
-        self.workload = workload
+# Static long-term insights: generic RocksDB tuning knowledge of the kind the
+# paper seeds from historical tuning records ("+Static Insights").
+STATIC_INSIGHTS = [
+    Insight("For read-heavy or skewed workloads, give most of the memory budget to the block cache.",
+            "block_cache_mb", "up", confidence=0.75, tags=("read", "skew", "io")),
+    Insight("Bloom filters (about 10 bits per key) avoid most disk reads for lookups of keys absent from an SST file.",
+            "bloom_bits_per_key", "set", 10, confidence=0.72, tags=("point", "io")),
+    Insight("When point lookups are still I/O-bound, more bloom bits per key (16+) cut the remaining false positives.",
+            "bloom_bits_per_key", "up", confidence=0.5, tags=("point", "io")),
+    Insight("When reads are I/O-bound, stronger compression (zstd) shrinks the data so more of it stays in memory.",
+            "compression", "set", "zstd", confidence=0.5, tags=("io",)),
+    Insight("With a large block cache, direct reads avoid double caching in the OS page cache.",
+            "use_direct_reads", "set", True, confidence=0.5, tags=("read", "skew")),
+    Insight("Larger write buffers reduce flush frequency and write amplification for write-heavy workloads.",
+            "write_buffer_size_mb", "up", confidence=0.66, tags=("write", "stall")),
+    Insight("A higher level0_file_num_compaction_trigger cuts L0->L1 compaction amplification for writes.",
+            "level0_file_num_compaction_trigger", "up", confidence=0.55, tags=("write", "compaction")),
+    Insight("More background jobs keep compaction ahead of ingest when write stalls or compaction backlog appear.",
+            "max_background_jobs", "up", confidence=0.62, tags=("write", "compaction", "stall")),
+    Insight("When CPU-bound, LZ4 compression costs less CPU than snappy or zstd at a similar ratio.",
+            "compression", "set", "lz4", confidence=0.55, tags=("cpu",)),
+    Insight("When CPU-bound and most reads hit the block cache, disabling compression removes decompression cost.",
+            "compression", "set", "none", confidence=0.45, tags=("cpu", "read")),
+    Insight("About two background jobs per CPU core keep flushes and compactions running in parallel.",
+            "max_background_jobs", "up", confidence=0.55, tags=("compaction", "cpu", "write")),
+    Insight("bytes_per_sync of about 1 MB smooths write-back bursts and tail latency.",
+            "bytes_per_sync_kb", "set", 1024, confidence=0.5, tags=("latency", "write")),
+    Insight("Larger data blocks (16 KB) speed up range scans and shrink index memory.",
+            "block_size_kb", "set", 16, confidence=0.5, tags=("scan",)),
+    Insight("Pipelined writes raise write throughput with many concurrent writers.",
+            "enable_pipelined_write", "set", True, confidence=0.45, tags=("write", "cpu")),
+    Insight("A larger max_bytes_for_level_base reduces L0->L1 rewrite cost when write buffers are large.",
+            "max_bytes_for_level_base_mb", "up", confidence=0.45, tags=("write", "compaction")),
+]
 
-    def run(self, node: Node) -> Path:
-        node_dir = self.run_dir / "nodes" / node.node_id
-        node_dir.mkdir(parents=True, exist_ok=True)
-        config_path = node_dir / "config.json"
-        raw_path = node_dir / "raw_output.json"
-        config_path.write_text(json.dumps(node.config, indent=2) + "\n")
-        subprocess.run(
-            [
-                sys.executable,
-                str(self.profile.script),
-                "--config",
-                str(config_path),
-                "--workload",
-                self.workload,
-                "--output",
-                str(raw_path),
-            ],
-            check=True,
-        )
-        return raw_path
+
+MODES = {
+    # info: what the prompts contain; tree: tree search with LLM node selection;
+    # static/dynamic: LTM seed insights / Reflector-managed insights; validation: checker.
+    "no_info": dict(branch=1, tree=False, info=(), static=False, dynamic=False, validation=False, top_k=0),
+    "workload_info": dict(branch=1, tree=False, info=("workload", "digest"), static=False, dynamic=False, validation=False, top_k=0),
+    "hardware_info": dict(branch=1, tree=False, info=("workload", "digest", "hardware"), static=False, dynamic=False, validation=False, top_k=0),
+    "tree_search": dict(branch=3, tree=True, info=("workload", "digest", "hardware"), static=False, dynamic=False, validation=False, top_k=0),
+    "static_insights": dict(branch=3, tree=True, info=("workload", "digest", "hardware"), static=True, dynamic=False, validation=False, top_k=8),
+    "dynamic_insights": dict(branch=3, tree=True, info=("workload", "digest", "hardware"), static=True, dynamic=True, validation=False, top_k=8),
+    "full": dict(branch=3, tree=True, info=("workload", "digest", "hardware"), static=True, dynamic=True, validation=True, top_k=8),
+    "llm_default": dict(branch=3, tree=False, info=("workload", "digest", "hardware"), static=False, dynamic=False, validation=False, top_k=0, one_shot=True),
+}
+
+
+# ----------------------------------------------------------------------------
+# agents
+# ----------------------------------------------------------------------------
+
+
+class Executor:
+    """Runs a configuration on the sandboxed benchmark; one oracle trial per run."""
+
+    def __init__(self, oracle: OracleClient):
+        self.oracle = oracle
+
+    def run(self, config: dict) -> dict:
+        return self.oracle.benchmark(config)
 
 
 class Extractor:
-    def __init__(self, llm: LocalLLMAgent | None = None):
-        self.llm = llm
-        self.generated = False
-        self.generated_parser_source = (
-            "Read JSON benchmark output, extract throughput, p99 latency, resource "
-            "utilization, validity, and a short qualitative summary."
-        )
+    """Builds the performance digest and applies abnormal-value checks."""
 
-    def parse(self, raw_path: Path) -> dict:
-        raw_text = raw_path.read_text()
-        if self.llm is not None and not self.generated:
-            prompt = (
-                "Generate a compact JSON parser plan for this storage benchmark output. "
-                "Return JSON only with keys 'fields' and 'checks'. The parser must extract "
-                "throughput_ops_per_s, p99_latency_us, cpu_util, io_util, memory_used_mb, "
-                "valid, errors, and a short summary.\n"
-                f"Sample output:\n{raw_text[:4000]}"
-            )
-            record = self.llm.generate_json("extractor_parser", prompt, max_new_tokens=120)
-            if record.get("parsed"):
-                self.generated_parser_source = json.dumps(record["parsed"], sort_keys=True)
-            self.generated = True
-        raw = json.loads(raw_text)
-        metrics = raw["metrics"]
-        digest = {
-            "throughput_ops_per_s": float(metrics["throughput_ops_per_s"]),
-            "p99_latency_us": float(metrics["p99_latency_us"]),
-            "cpu_util": float(metrics["cpu_util"]),
-            "io_util": float(metrics["io_util"]),
-            "memory_used_mb": int(metrics["memory_used_mb"]),
-            "valid": bool(metrics["valid"]),
-            "errors": list(metrics["errors"]),
-            "summary": self._summary(metrics),
-        }
-        if digest["throughput_ops_per_s"] > 1_000_000 or digest["p99_latency_us"] < 1:
-            digest["valid"] = False
-            digest["errors"].append("abnormal metric checker rejected output")
-        return digest
+    def digest(self, raw: dict) -> dict:
+        m = raw.get("metrics") or {}
+        valid = bool(raw.get("valid")) and "throughput_ops_per_s" in m
+        errors = list(raw.get("errors") or [])
+        if valid and (m["throughput_ops_per_s"] <= 0 or m["throughput_ops_per_s"] > 1e8 or m.get("p99_latency_us", 1) <= 0):
+            valid = False
+            errors.append("abnormal metric checker rejected the output")
+        d = {"valid": valid, "errors": errors}
+        if valid:
+            d.update({k: m[k] for k in ("throughput_ops_per_s", "p99_latency_us", "block_cache_hit_ratio",
+                                         "page_cache_hit_ratio", "device_reads_per_op", "write_amplification",
+                                         "write_stall_fraction", "cpu_util", "io_util", "compaction_util",
+                                         "memory_used_mb", "swap_used_mb") if k in m})
+            d["summary"] = self.summary(d)
+        else:
+            d["throughput_ops_per_s"] = 0.0
+            d["summary"] = "invalid configuration: " + "; ".join(errors)[:300]
+            if "memory_used_mb" in m:
+                d["memory_used_mb"] = m["memory_used_mb"]
+        return d
 
     @staticmethod
-    def _summary(metrics: dict) -> str:
-        if not metrics["valid"]:
-            return "invalid configuration; do not expand this node"
-        bottleneck = "CPU" if metrics["cpu_util"] > metrics["io_util"] else "I/O"
-        return f"{bottleneck}-leaning run with p99 {metrics['p99_latency_us']} us"
+    def summary(d: dict) -> str:
+        notes = []
+        if d.get("swap_used_mb", 0) > 0:
+            notes.append("swapping: memory over the RAM limit")
+        if d.get("write_stall_fraction", 0) > 0.01:
+            notes.append("write stalls: compaction or flush falls behind")
+        if d.get("io_util", 0) > 0.8:
+            notes.append(f"I/O-bound ({d.get('device_reads_per_op', 0):.2f} device reads/op)")
+        if d.get("cpu_util", 0) > 0.85:
+            notes.append("CPU-bound")
+        if d.get("block_cache_hit_ratio", 1) < 0.5:
+            notes.append(f"low block cache hit ratio {d.get('block_cache_hit_ratio', 0):.2f}")
+        if d.get("write_amplification", 0) > 15:
+            notes.append(f"high write amplification {d['write_amplification']:.1f}")
+        return "; ".join(notes) or "balanced run"
+
+
+class Checker:
+    """Pre-execution validation: schema, domain constraints and a memory budget
+    check calibrated by the memory the benchmark actually reported."""
+
+    def __init__(self, task: dict):
+        self.space = task["config_space"]
+        self.default = task["default_config"]
+        self.hw = task["hardware"]
+        self.wl = task["workload"]
+        self.calibration = 1.0
+        self.cap_mb = float("inf")  # learned from out-of-memory failures
+        self.blacklist: set = set()  # (option, value) pairs this deployment rejected
+        self.observe(self.default, task.get("default_result") or {})
+
+    def estimate_mb(self, c: dict) -> float:
+        n = float(self.wl["num_keys"])
+        entry = self.wl["key_bytes"] + self.wl["value_bytes"] + 12
+        est = c["block_cache_mb"] * 1.05 + c["write_buffer_size_mb"] * c["max_write_buffer_number"]
+        if not c["cache_index_and_filter_blocks"]:
+            est += n * c["bloom_bits_per_key"] / 8 / 2**20
+            est += n * entry / (c["block_size_kb"] * 1024) * 30 / 2**20
+        est += 150 + 2 * self.wl["client_threads"]
+        return est * self.calibration
+
+    def observe(self, config: dict, raw: dict) -> None:
+        errors = " ".join(str(e) for e in raw.get("errors") or []).lower()
+        if not raw.get("valid") and ("not linked" in errors or "not supported" in errors):
+            c = dict(self.default)
+            c.update(config)
+            if "zstd" in errors:
+                self.blacklist.add(("compression", "zstd"))
+            if "lz4" in errors:
+                self.blacklist.add(("compression", "lz4"))
+            if "direct i/o" in errors:
+                self.blacklist.add(("use_direct_reads", True))
+            return
+        mem = (raw.get("metrics") or {}).get("memory_used_mb")
+        if not raw.get("valid") and mem and any("memory" in str(e).lower() for e in raw.get("errors") or []):
+            # the run was killed for memory: the usable budget is below what this config needed
+            self.cap_mb = min(self.cap_mb, 0.9 * self.estimate_mb(dict(self.default, **config)))
+            return
+        if mem and raw.get("valid") and config:
+            c = dict(self.default)
+            c.update(config)
+            raw_est = self.estimate_mb(c) / self.calibration
+            ratio = mem / max(1.0, raw_est)
+            self.calibration = max(0.5, min(1.5, 0.5 * self.calibration + 0.5 * ratio))
+
+    def budget_mb(self) -> float:
+        return min(self.hw["memory_mb"] * 0.88 - 200, self.cap_mb)
+
+    def normalize(self, edit: dict, base: dict) -> dict | None:
+        c = dict(base)
+        for k, v in edit.items():
+            if k not in self.space:
+                return None
+            allowed = self.space[k]
+            if isinstance(allowed[0], bool):
+                if isinstance(v, str):
+                    v = v.strip().lower() in ("true", "1", "yes", "on")
+                v = bool(v)
+            elif isinstance(allowed[0], str):
+                v = str(v).lower()
+            else:
+                try:
+                    v = int(float(v))
+                except (TypeError, ValueError):
+                    return None
+            if v not in allowed:
+                return None
+            c[k] = v
+        return c
+
+    def violations(self, c: dict) -> list[str]:
+        errs = [f"{k}={v} rejected by this deployment" for k, v in self.blacklist if c.get(k) == v]
+        if c["level0_slowdown_writes_trigger"] < c["level0_file_num_compaction_trigger"]:
+            errs.append("slowdown trigger below compaction trigger")
+        if c["min_write_buffer_number_to_merge"] >= c["max_write_buffer_number"]:
+            errs.append("min_write_buffer_number_to_merge >= max_write_buffer_number")
+        if self.estimate_mb(c) > self.budget_mb():
+            errs.append("memory budget")
+        return errs
+
+    def repair(self, c: dict) -> dict:
+        c = dict(c)
+        for k, v in self.blacklist:
+            if c.get(k) == v:
+                c[k] = self.default[k] if (k, self.default[k]) not in self.blacklist else \
+                    next(x for x in self.space[k] if (k, x) not in self.blacklist)
+        sl = self.space["level0_slowdown_writes_trigger"]
+        while c["level0_slowdown_writes_trigger"] < c["level0_file_num_compaction_trigger"] and c["level0_slowdown_writes_trigger"] != sl[-1]:
+            c["level0_slowdown_writes_trigger"] = sl[sl.index(c["level0_slowdown_writes_trigger"]) + 1]
+        if c["level0_slowdown_writes_trigger"] < c["level0_file_num_compaction_trigger"]:
+            c["level0_file_num_compaction_trigger"] = self.default["level0_file_num_compaction_trigger"]
+        while c["min_write_buffer_number_to_merge"] >= c["max_write_buffer_number"]:
+            vals = self.space["min_write_buffer_number_to_merge"]
+            i = vals.index(c["min_write_buffer_number_to_merge"])
+            if i == 0:
+                c["max_write_buffer_number"] = self.space["max_write_buffer_number"][1]
+                break
+            c["min_write_buffer_number_to_merge"] = vals[i - 1]
+        for _ in range(30):
+            if self.estimate_mb(c) <= self.budget_mb():
+                break
+            mem = {"block_cache_mb": c["block_cache_mb"] * 1.05,
+                   "write_buffer_size_mb": c["write_buffer_size_mb"] * c["max_write_buffer_number"]}
+            knob = max(mem, key=mem.get)
+            vals = self.space[knob]
+            i = vals.index(c[knob])
+            if i == 0:
+                if c["max_write_buffer_number"] > self.space["max_write_buffer_number"][0]:
+                    vals = self.space["max_write_buffer_number"]
+                    c["max_write_buffer_number"] = vals[vals.index(c["max_write_buffer_number"]) - 1]
+                    if c["min_write_buffer_number_to_merge"] >= c["max_write_buffer_number"]:
+                        c["min_write_buffer_number_to_merge"] = 1
+                    continue
+                if not c["cache_index_and_filter_blocks"]:
+                    c["cache_index_and_filter_blocks"] = True
+                    continue
+                break
+            c[knob] = vals[i - 1]
+        return c
+
+    def largest_fitting(self, c: dict, knob: str, frac: float = 0.75) -> object:
+        vals = self.space[knob]
+        best = c[knob]
+        for v in vals:
+            trial = dict(c)
+            trial[knob] = v
+            if self.estimate_mb(trial) <= self.budget_mb() * frac:
+                best = v
+        return best
 
 
 class Reflector:
-    def __init__(self, profile: BenchmarkProfile, top_k: int, static: bool = False, llm: LocalLLMAgent | None = None):
-        self.profile = profile
-        self.top_k = top_k
+    """Insight generation and STM/LTM management with confidence scores."""
+
+    def __init__(self, llm, static: bool, top_k: int, context_tags: set):
         self.llm = llm
+        self.top_k = top_k
+        self.context = context_tags
         self.stm: list[Insight] = []
-        self.ltm: list[Insight] = []
-        if static:
-            if "block_cache_mb" in profile.config_space:
-                self.ltm.append(Insight("larger block cache sizes often help read-heavy RocksDB workloads", "block_cache_mb", "up", 0.72, memory="ltm"))
-            if "max_background_jobs" in profile.config_space:
-                self.ltm.append(Insight("more background jobs can improve mixed RocksDB compaction throughput", "max_background_jobs", "up", 0.68, memory="ltm"))
-            if "write_buffer_size_mb" in profile.config_space:
-                self.ltm.append(Insight("larger write buffers can reduce write amplification in mixed storage workloads", "write_buffer_size_mb", "up", 0.64, memory="ltm"))
-            if "bytes_per_sync_kb" in profile.config_space:
-                self.ltm.append(Insight("moderate bytes_per_sync settings can smooth RocksDB write stalls without changing semantics", "bytes_per_sync_kb", "up", 0.63, memory="ltm"))
-            if "cache_size_pages" in profile.config_space:
-                self.ltm.append(Insight("larger cache sizes often help read-heavy storage workloads", "cache_size_pages", "up", 0.72, memory="ltm"))
-            if "journal_mode" in profile.config_space:
-                self.ltm.append(Insight("WAL journaling can improve mixed read/write throughput", "journal_mode", "up", 0.70, memory="ltm"))
-            if "synchronous" in profile.config_space:
-                self.ltm.append(Insight("NORMAL synchronous mode often reduces write latency while retaining WAL durability", "synchronous", "up", 0.66, memory="ltm"))
+        self.ltm: list[Insight] = [Insight(**{**i.__dict__, "memory": "ltm", "source_nodes": []}) for i in STATIC_INSIGHTS] if static else []
 
-    def retrieve(self, workload: str) -> list[Insight]:
-        words = set(workload.split("_") + [workload])
+    def retrieve(self, digest: dict | None = None) -> list[Insight]:
+        context = self.context | bottleneck_tags(digest)
         scored = []
-        for insight in self.ltm + self.stm:
-            text_words = set(insight.text.lower().replace("-", " ").split())
-            similarity = 0.2 + 0.8 * (len(words & text_words) / max(1, len(words)))
-            scored.append((similarity * insight.confidence, insight))
-        return [insight for _, insight in sorted(scored, reverse=True, key=lambda x: x[0])[: self.top_k]]
+        for ins in self.ltm + self.stm:
+            sim = 0.35 + 0.65 * (len(context & set(ins.tags)) / max(1, len(ins.tags))) if ins.tags else 0.6
+            scored.append((sim * ins.confidence, ins))
+        scored.sort(key=lambda x: -x[0])
+        return [i for _, i in scored[: self.top_k]]
 
-    def update(self, nodes: list[Node]) -> None:
-        valid_nodes = [n for n in nodes if n.digest and n.digest["valid"]]
-        if len(valid_nodes) < 2:
-            return
-        parent_by_id = {n.node_id: n for n in valid_nodes}
-        self._generate_llm_insights(valid_nodes)
-        for node in valid_nodes:
-            if not node.parent_id or node.parent_id not in parent_by_id:
-                continue
-            parent = parent_by_id[node.parent_id]
-            gain = node.digest["throughput_ops_per_s"] - parent.digest["throughput_ops_per_s"]
-            if abs(gain) < parent.digest["throughput_ops_per_s"] * 0.01:
-                continue
-            for param, value in node.config.items():
-                old = parent.config.get(param)
-                if old == value or not isinstance(old, int) or not isinstance(value, int):
-                    continue
-                direction = "up" if value > old else "down"
-                good = gain > 0
-                text = f"{'increasing' if direction == 'up' else 'decreasing'} {param} {'improved' if good else 'hurt'} throughput in this workload"
-                self._merge_or_add(Insight(text, param, direction if good else ("down" if direction == "up" else "up"), 0.58, [parent.node_id, node.node_id]))
-
-        for insight in list(self.stm):
-            evidence = self._evidence_for(insight, valid_nodes)
-            if evidence > 0:
-                insight.confidence = min(0.95, insight.confidence + 0.08 * evidence)
-            elif evidence < 0:
-                insight.confidence = max(0.05, insight.confidence + 0.08 * evidence)
-            if insight.confidence >= 0.72:
-                insight.memory = "ltm"
-                self.ltm.append(insight)
-                self.stm.remove(insight)
-            elif insight.confidence <= 0.20:
-                self.stm.remove(insight)
-
-    def _merge_or_add(self, new: Insight) -> None:
-        for insight in self.stm + self.ltm:
-            if insight.parameter == new.parameter and insight.direction == new.direction:
-                insight.confidence = min(0.95, (insight.confidence + new.confidence) / 2 + 0.05)
-                insight.source_nodes.extend(new.source_nodes)
+    def _merge(self, new: Insight) -> None:
+        for ins in self.stm + self.ltm:
+            if ins.parameter == new.parameter and ins.direction == new.direction and ins.value == new.value:
+                ins.confidence = min(0.95, (ins.confidence + new.confidence) / 2 + 0.05)
+                ins.source_nodes.extend(new.source_nodes)
                 return
         self.stm.append(new)
 
-    def _generate_llm_insights(self, valid_nodes: list[Node]) -> None:
-        if self.llm is None:
-            return
-        compact_nodes = [
-            {
-                "node_id": n.node_id,
-                "parent_id": n.parent_id,
-                "config": n.config,
-                "throughput_ops_per_s": n.digest["throughput_ops_per_s"],
-                "p99_latency_us": n.digest["p99_latency_us"],
-            }
-            for n in valid_nodes[-8:]
-        ]
-        prompt = (
-            "Infer reusable tuning insights from these benchmarked storage configurations. "
-            "Return JSON with key 'insights', a list of objects with text, parameter, "
-            "direction ('up' or 'down'), and confidence between 0.4 and 0.9. "
-            "Use only parameters present in the config_space.\n"
-            f"Config space:\n{json.dumps(self.profile.config_space, indent=2)}\n"
-            f"Nodes:\n{json.dumps(compact_nodes, indent=2)}"
-        )
-        record = self.llm.generate_json("reflector", prompt, max_new_tokens=120)
-        parsed = record.get("parsed") or {}
-        for item in parsed.get("insights", [])[:4]:
-            try:
-                parameter = str(item["parameter"])
-                if parameter not in self.profile.config_space:
-                    continue
-                direction = str(item.get("direction", "up")).lower()
-                if direction not in {"up", "down"}:
-                    continue
-                confidence = float(item.get("confidence", 0.55))
-                text = str(item.get("text") or f"{direction} {parameter} may improve throughput")
-            except (KeyError, TypeError, ValueError):
+    def generate(self, nodes: list[Node], space: dict) -> None:
+        records = []
+        by_id = {n.node_id: n for n in nodes}
+        for n in nodes[-9:]:
+            p = by_id.get(n.parent_id or "")
+            if not p or not n.digest or not p.digest or not n.digest["valid"] or not p.digest["valid"]:
                 continue
-            self._merge_or_add(Insight(text, parameter, direction, min(0.9, max(0.4, confidence))))
+            changes = {k: v for k, v in n.config.items() if p.config.get(k) != v}
+            records.append(f"{changes}: throughput {p.digest['throughput_ops_per_s']:.0f} -> {n.digest['throughput_ops_per_s']:.0f}, "
+                           f"p99 {p.digest['p99_latency_us']:.0f} -> {n.digest['p99_latency_us']:.0f} us")
+        if records:
+            prompt = ("Infer up to 3 reusable RocksDB tuning insights from these benchmarked edits (parent -> child).\n"
+                      + "\n".join(records)
+                      + '\nAnswer JSON only: {"insights": [{"parameter": "<option>", "direction": "up" or "down", '
+                        '"confidence": 0.4-0.9, "text": "<short reason>"}]}')
+            parsed, _ = self.llm.ask("reflector", prompt, 110)
+            for item in (parsed or {}).get("insights", [])[:3] if isinstance((parsed or {}).get("insights"), list) else []:
+                if not isinstance(item, dict):
+                    continue
+                param = str(item.get("parameter", ""))
+                direction = str(item.get("direction", "")).lower()
+                if param not in space or direction not in ("up", "down"):
+                    continue
+                try:
+                    conf = min(0.9, max(0.4, float(item.get("confidence", 0.55))))
+                except (TypeError, ValueError):
+                    conf = 0.55
+                self._merge(Insight(str(item.get("text") or f"{direction} {param}")[:160], param, direction,
+                                    confidence=conf, tags=tuple(self.context)))
+        # evidence-derived insights from parent -> child deltas
+        for n in nodes:
+            p = by_id.get(n.parent_id or "")
+            if not p or not n.digest or not p.digest or not n.digest["valid"] or not p.digest["valid"]:
+                continue
+            gain = n.digest["throughput_ops_per_s"] / max(1.0, p.digest["throughput_ops_per_s"]) - 1.0
+            if abs(gain) < 0.03:
+                continue
+            for k, v in n.config.items():
+                old = p.config.get(k)
+                if old == v:
+                    continue
+                if isinstance(v, bool) or isinstance(v, str):
+                    if gain > 0:
+                        self._merge(Insight(f"setting {k}={v} improved throughput here", k, "set", v, 0.58,
+                                            tuple(self.context), [p.node_id, n.node_id]))
+                    continue
+                up = v > old
+                good_dir = "up" if (up == (gain > 0)) else "down"
+                self._merge(Insight(f"{'raising' if good_dir == 'up' else 'lowering'} {k} helped throughput here",
+                                    k, good_dir, None, 0.58, tuple(self.context), [p.node_id, n.node_id]))
 
-    @staticmethod
-    def _evidence_for(insight: Insight, nodes: list[Node]) -> int:
-        by_parent = {n.node_id: n for n in nodes}
-        score = 0
-        for node in nodes:
-            parent = by_parent.get(node.parent_id or "")
-            if not parent:
-                continue
-            old = parent.config.get(insight.parameter)
-            new = node.config.get(insight.parameter)
-            if old == new or not isinstance(old, int):
-                continue
-            followed = (new > old and insight.direction == "up") or (new < old and insight.direction == "down")
-            improved = node.digest["throughput_ops_per_s"] > parent.digest["throughput_ops_per_s"]
-            if followed == improved:
-                score += 1
-            else:
-                score -= 1
-        return score
+    def update(self, nodes: list[Node]) -> None:
+        """Validator: up/down-vote every insight against observed parent->child outcomes."""
+        by_id = {n.node_id: n for n in nodes}
+        for ins in list(self.stm) + list(self.ltm):
+            score = 0
+            for n in nodes:
+                p = by_id.get(n.parent_id or "")
+                if not p or not n.digest or not p.digest or not n.digest["valid"] or not p.digest["valid"]:
+                    continue
+                old, new = p.config.get(ins.parameter), n.config.get(ins.parameter)
+                if old == new:
+                    continue
+                if ins.direction == "set":
+                    followed = new == ins.value
+                elif isinstance(new, (int, float)) and not isinstance(new, bool):
+                    followed = (new > old) == (ins.direction == "up")
+                else:
+                    continue
+                improved = n.digest["throughput_ops_per_s"] > p.digest["throughput_ops_per_s"] * 1.02
+                hurt = n.digest["throughput_ops_per_s"] < p.digest["throughput_ops_per_s"] * 0.98
+                if followed and improved or (not followed and hurt):
+                    score += 1
+                elif followed and hurt or (not followed and improved):
+                    score -= 1
+            ins.confidence = max(0.05, min(0.95, ins.confidence + 0.08 * score))
+            if ins in self.stm:
+                if ins.confidence >= 0.72:
+                    ins.memory = "ltm"
+                    self.stm.remove(ins)
+                    self.ltm.append(ins)
+                elif ins.confidence <= 0.2:
+                    self.stm.remove(ins)
+            elif ins.confidence < 0.3:
+                ins.memory = "stm"
+                self.ltm.remove(ins)
+                self.stm.append(ins)
 
     def to_json(self) -> dict:
         return {"stm": [i.__dict__ for i in self.stm], "ltm": [i.__dict__ for i in self.ltm]}
 
 
 class Searcher:
-    def __init__(
-        self,
-        profile: BenchmarkProfile,
-        branch_factor: int,
-        use_tree: bool,
-        use_dynamic: bool,
-        validation: bool,
-        llm: LocalLLMAgent | None = None,
-        strict_llm: bool = False,
-    ):
-        self.profile = profile
-        self.branch_factor = branch_factor
-        self.use_tree = use_tree
-        self.use_dynamic = use_dynamic
-        self.validation = validation
+    def __init__(self, task: dict, settings: dict, llm, checker: Checker):
+        self.task = task
+        self.space = task["config_space"]
+        self.s = settings
         self.llm = llm
-        self.strict_llm = strict_llm
-        self.resources = profile.resources_factory()
+        self.checker = checker
         self.invalid_proposals = 0
-        self.repaired_proposals = 0
-        self.llm_candidate_configs = 0
-        self.llm_repaired_candidates = 0
-        self.llm_fallbacks = 0
-        self.tokens = 0
+        self.llm_candidates = 0
+        self.mem_frac = 0.75
 
-    def propose(self, current: Node, insights: list[Insight], mode: str) -> list[Node]:
-        prompt = json.dumps({"node": current.config, "digest": current.digest, "insights": [i.text for i in insights], "mode": mode, "config_space": self.profile.config_space})
-        proposed_configs = self._llm_candidate_configs(prompt) if self.llm is not None else []
-        if self.llm is None:
-            self.tokens += token_estimate(prompt) + 220
-        candidates = []
-        seen = {json.dumps(self.profile.normalize_config(current.config), sort_keys=True)}
+    # ---- prompt context --------------------------------------------------
+    def context(self, node: Node) -> str:
+        parts = ["Tune RocksDB " + str(self.task.get("engine_version", "")) + " for maximum throughput."]
+        info = self.s["info"]
+        if "workload" in info:
+            w = self.task["workload"]
+            parts.append(f"Workload: {w['description']}; {w['num_keys']:,} keys of {w['key_bytes']}+{w['value_bytes']} bytes, "
+                         f"{w['client_threads']} client threads.")
+        if "hardware" in info:
+            h = self.task["hardware"]
+            parts.append(f"Hardware: {h['cpu_cores']} CPU cores, {h['memory_mb']} MB RAM (+{h.get('swap_mb', 0)} MB swap), "
+                         f"{h['storage'].replace('_', ' ')}. Memory use above RAM swaps; above RAM+swap the run is killed.")
+        changed = {k: v for k, v in node.config.items() if self.task["default_config"].get(k) != v}
+        parts.append(f"Current configuration (options changed from default): {json.dumps(changed)}")
+        if "digest" in info and node.digest and node.digest.get("valid"):
+            d = node.digest
+            parts.append(f"Current result: {d['throughput_ops_per_s']:.0f} ops/s, p99 {d['p99_latency_us']:.0f} us, "
+                         f"block cache hit {d.get('block_cache_hit_ratio', 0):.2f}, device reads/op {d.get('device_reads_per_op', 0):.2f}, "
+                         f"write stall {d.get('write_stall_fraction', 0):.3f}, cpu {d.get('cpu_util', 0):.2f}, io {d.get('io_util', 0):.2f}, "
+                         f"memory {d.get('memory_used_mb', 0):.0f} MB. {d.get('summary', '')}")
+        return "\n".join(parts)
 
-        def add_candidate(config: dict) -> None:
-            if len(candidates) >= self.branch_factor:
-                return
-            node = self._candidate_node(current, config, len(candidates))
-            key = json.dumps(node.config, sort_keys=True)
-            if key in seen:
-                return
+    def space_text(self) -> str:
+        return "Options and allowed values: " + "; ".join(f"{k}={v}" for k, v in self.space.items())
+
+    # ---- proposals -------------------------------------------------------
+    def propose(self, node: Node, insights: list[Insight], seen: set, want: int) -> list[dict]:
+        prompt = (self.context(node) + "\n"
+                  + ("Tuning insights:\n" + "\n".join(f"- {i.text} (confidence {i.confidence:.2f})" for i in insights) + "\n" if insights else "")
+                  + self.space_text() + "\n"
+                  + f"Propose {want} different edits of the current configuration, each changing 1-3 options. "
+                  + 'Answer JSON only: {"candidates": [{"<option>": <value>, ...}, ...]}')
+        parsed, response = self.llm.ask("searcher_propose", prompt, 30 + 28 * want)
+        edits = self._edits(parsed, response)
+        out: list[dict] = []
+        for edit in edits:
+            cfg = self.checker.normalize(edit, node.config)
+            if cfg is None:
+                self.invalid_proposals += 1
+                if not self.s["validation"] and isinstance(edit, dict) and edit:
+                    raw = dict(node.config)
+                    raw.update(edit)
+                    out.append(raw)  # unchecked: goes to the benchmark as proposed
+                continue
+            if self.s["validation"]:
+                if self.checker.violations(cfg):
+                    self.invalid_proposals += 1
+                    cfg = self.checker.repair(cfg)
+            key = json.dumps(cfg, sort_keys=True)
+            if key in seen or cfg == node.config:
+                continue
             seen.add(key)
-            candidates.append(node)
-
-        preferred = list(dict.fromkeys(i.parameter for i in insights if i.confidence > 0.45 and i.parameter in self.profile.config_space))
-        knobs = preferred + [key for key in self.profile.config_space if key not in preferred]
-        for proposed in proposed_configs:
-            add_candidate(proposed)
-        for proposed in proposed_configs:
-            for i, insight in enumerate(insights):
-                if len(candidates) >= self.branch_factor:
-                    break
-                if insight.confidence <= 0.45 or insight.parameter not in self.profile.config_space:
-                    continue
-                add_candidate(self._edit(proposed, insight.parameter, insights, i))
-        for i, knob in enumerate(knobs):
-            if len(candidates) >= self.branch_factor:
+            out.append(cfg)
+            self.llm_candidates += 1
+            if len(out) >= want:
                 break
-            cand = self._edit(current.config, knob, insights, i)
-            add_candidate(cand)
-        return candidates
+        return out
 
-    def select(self, nodes: list[Node]) -> Node:
-        valid = [n for n in nodes if n.digest and n.digest["valid"]]
-        if not valid:
-            return nodes[0]
-        if self.llm is not None and self.use_tree:
-            selected = self._llm_select(valid)
-            if selected is not None:
-                metric_best = sorted(valid, key=lambda n: (n.digest["throughput_ops_per_s"], -n.digest["p99_latency_us"]), reverse=True)[0]
-                if selected.digest["throughput_ops_per_s"] < metric_best.digest["throughput_ops_per_s"] * 0.98:
-                    self.llm_fallbacks += 1
-                    return metric_best
-                return selected
-        else:
-            self.tokens += token_estimate(json.dumps([{"config": n.config, "digest": n.digest} for n in nodes])) + 140
-        if self.use_tree:
-            return sorted(valid, key=lambda n: (n.digest["throughput_ops_per_s"], -n.digest["p99_latency_us"]), reverse=True)[0]
-        return valid[0]
+    def _edits(self, parsed, response: str) -> list[dict]:
+        edits: list[dict] = []
+        if isinstance(parsed, dict):
+            cands = parsed.get("candidates")
+            if isinstance(cands, list):
+                edits.extend(c for c in cands if isinstance(c, dict))
+            elif any(k in self.space for k in parsed):
+                edits.append({k: v for k, v in parsed.items() if k in self.space})
+        if not edits and response:
+            # salvage "option": value pairs from a malformed answer
+            found = {}
+            for k in self.space:
+                m = re.search(rf'"{re.escape(k)}"\s*:\s*("?)([A-Za-z0-9_.]+)\1', response)
+                if m:
+                    found[k] = m.group(2)
+            if found:
+                edits.append(found)
+        return edits
 
-    def _llm_candidate_configs(self, prompt_payload: str) -> list[dict]:
-        assert self.llm is not None
-        prompt = (
-            "Propose child configurations for the next StorageXTuner tree-search expansion. "
-            f"Return JSON only as {{\"candidates\": [config, ...]}} with exactly {self.branch_factor} candidates. "
-            "Each config must include every key from the current config and values must come from config_space. "
-            "Do not include node, digest, insights, or config_space in the answer. Do not repeat the current config unchanged. "
-            "Prefer higher throughput while respecting memory and safety constraints.\n"
-            f"Context:\n{prompt_payload}"
-        )
-        record = self.llm.generate_json("searcher_propose", prompt, max_new_tokens=180)
-        self.tokens += int(record.get("tokens", token_estimate(prompt)))
-        configs = self._configs_from_llm_record(record, prompt_payload)
-        if not configs:
-            self.llm_fallbacks += 1
-            retry_prompt = (
-                "The prior answer was not usable. Return JSON only with one key, candidates. "
-                f"Give exactly {self.branch_factor} complete configs, each changing at least one value from node. "
-                "Use only scalar values copied from config_space. Do not echo node, digest, insights, or config_space.\n"
-                f"{prompt_payload}"
-            )
-            retry = self.llm.generate_json("searcher_propose_retry", retry_prompt, max_new_tokens=140)
-            self.tokens += int(retry.get("tokens", token_estimate(retry_prompt)))
-            configs = self._configs_from_llm_record(retry, prompt_payload)
-        self.llm_candidate_configs += len(configs)
-        return configs
+    def insight_edits(self, node: Node, insights: list[Insight], seen: set, want: int,
+                      touched: dict | None = None) -> list[dict]:
+        """Insight-guided candidates (budget-aware jumps for memory knobs).
 
-    def _configs_from_llm_record(self, record: dict, prompt_payload: str) -> list[dict]:
-        context = json.loads(prompt_payload)
-        current = self.profile.normalize_config(context["node"])
-        raw_items = self._candidate_dicts(record.get("parsed"))[: self.branch_factor]
-        configs: list[dict] = []
-        for item in raw_items:
-            normalized = self._normalize_llm_candidate(item, current)
-            if normalized is None:
-                self.invalid_proposals += 1
-                continue
-            if normalized == current:
-                self.invalid_proposals += 1
-                continue
-            configs.append(normalized)
-        if configs:
-            return configs
-        repaired = self._repair_candidate_from_llm(record.get("response", ""), record.get("parsed"), current)
-        if repaired is not None and repaired != current:
-            self.llm_repaired_candidates += 1
-            return [repaired]
-        return []
+        Insights whose option was already edited on the path to this node are
+        tried last, so the search does not keep walking down one knob.
+        """
+        out = []
+        touched = touched or {}
+        ordered = sorted(insights, key=lambda i: touched.get(i.parameter, 0))
+        if want >= 1 and (node.parent_id is None or want >= 2):
+            # one candidate applies the top insights together (a multi-option edit,
+            # as in the paper's example of resizing two memory knobs at once)
+            combo = dict(node.config)
+            used = set()
+            for ins in ordered:
+                if len(used) >= 6 or ins.confidence <= 0.45 or ins.parameter in used or ins.parameter not in self.space:
+                    continue
+                nxt = self.apply(combo, ins, 0)
+                if nxt is not None:
+                    combo = nxt
+                    used.add(ins.parameter)
+            if len(used) >= 2:
+                if self.s["validation"] and self.checker.violations(combo):
+                    combo = self.checker.repair(combo)
+                key = json.dumps(combo, sort_keys=True)
+                if key not in seen and combo != node.config:
+                    seen.add(key)
+                    out.append(combo)
+        for step in (0, 1, 2):
+            for ins in ordered:
+                if len(out) >= want:
+                    return out
+                if ins.confidence <= 0.4 or ins.parameter not in self.space:
+                    continue
+                cfg = self.apply(node.config, ins, step)
+                if cfg is None:
+                    continue
+                if self.s["validation"] and self.checker.violations(cfg):
+                    cfg = self.checker.repair(cfg)
+                key = json.dumps(cfg, sort_keys=True)
+                if key in seen or cfg == node.config:
+                    continue
+                seen.add(key)
+                out.append(cfg)
+        return out
 
-    def _candidate_dicts(self, parsed) -> list[dict]:
-        if not isinstance(parsed, dict):
-            return []
-        items: list[dict] = []
-        if isinstance(parsed.get("candidates"), list):
-            items.extend(item for item in parsed["candidates"] if isinstance(item, dict))
-        if any(key in parsed for key in self.profile.config_space):
-            items.append(parsed)
-        for value in parsed.values():
-            if isinstance(value, dict):
-                items.extend(self._candidate_dicts(value))
-            elif isinstance(value, list):
-                items.extend(item for item in value if isinstance(item, dict) and any(key in item for key in self.profile.config_space))
-        return items
-
-    def _normalize_llm_candidate(self, item: dict, current: dict) -> dict | None:
-        cleaned = {}
-        for key, values in self.profile.config_space.items():
-            value = item.get(key, current[key])
-            if isinstance(value, list):
+    def apply(self, config: dict, ins: Insight, step: int) -> dict | None:
+        c = dict(config)
+        vals = self.space[ins.parameter]
+        cur = c[ins.parameter]
+        if ins.direction == "set":
+            if ins.value not in vals or cur == ins.value:
                 return None
-            cleaned[key] = value
-        try:
-            return self.profile.normalize_config(cleaned)
-        except (TypeError, ValueError):
-            return None
-
-    def _repair_candidate_from_llm(self, text: str, parsed, current: dict) -> dict | None:
-        repaired = dict(current)
-        changed = False
-        for key, values in self.profile.config_space.items():
-            pattern = rf'"{re.escape(key)}"\s*:\s*("([^"]+)"|-?\d+(?:\.\d+)?)'
-            match = re.search(pattern, text)
-            if not match:
-                continue
-            raw_value = match.group(2) if match.group(2) is not None else match.group(1)
-            value = raw_value if isinstance(values[0], str) else int(float(raw_value))
-            if value in values:
-                repaired[key] = value
-                changed = changed or value != current[key]
-        if not changed and isinstance(parsed, dict):
-            for key, values in self.profile.config_space.items():
-                llm_values = parsed.get(key)
-                if not isinstance(llm_values, list):
-                    continue
-                for value in llm_values:
-                    if value in values and value != current[key]:
-                        repaired[key] = value
-                        changed = True
-                        break
-                if changed:
-                    break
-        if not changed:
-            return None
-        try:
-            return self.profile.normalize_config(repaired)
-        except (TypeError, ValueError):
-            self.invalid_proposals += 1
-            return None
-
-    def _llm_select(self, valid: list[Node]) -> Node | None:
-        assert self.llm is not None
-        options = [
-            {"index": i, "node_id": n.node_id, "config": n.config, "digest": n.digest}
-            for i, n in enumerate(valid)
-        ]
-        prompt = (
-            "Select the most promising StorageXTuner child node to expand next. "
-            "Prioritize throughput, then lower p99 latency, and avoid invalid configs. "
-            "Return JSON only as {\"selected_index\": integer, \"rationale\": string}.\n"
-            f"Options:\n{json.dumps(options, indent=2)}"
-        )
-        record = self.llm.generate_json("searcher_select", prompt, max_new_tokens=80)
-        self.tokens += int(record.get("tokens", token_estimate(prompt)))
-        parsed = record.get("parsed") or {}
-        try:
-            idx = int(parsed["selected_index"])
-        except (KeyError, TypeError, ValueError):
-            self.llm_fallbacks += 1
-            return None
-        if 0 <= idx < len(valid):
-            return valid[idx]
-        self.llm_fallbacks += 1
-        return None
-
-    def _candidate_node(self, current: Node, config: dict, idx: int) -> Node:
-        try:
-            cand = self.profile.normalize_config(config)
-        except (TypeError, ValueError):
-            self.invalid_proposals += 1
-            cand = self.profile.normalize_config(current.config)
-        ok, _ = self.profile.validate_config(cand, self.resources)
-        if self.validation and not ok:
-            self.invalid_proposals += 1
-            self.repaired_proposals += 1
-            cand = self._repair(cand)
-        elif not ok:
-            self.invalid_proposals += 1
-        return Node(self._node_id(cand, current.depth + 1, idx), current.node_id, cand, depth=current.depth + 1)
-
-    def _edit(self, config: dict, knob: str, insights: list[Insight], offset: int) -> dict:
-        c = self.profile.normalize_config(config)
-        direction = next((i.direction for i in insights if i.parameter == knob), "up")
-        values = self.profile.config_space.get(knob)
-        if values is None:
+            if self.s["validation"] and (ins.parameter, ins.value) in self.checker.blacklist:
+                return None
+            c[ins.parameter] = ins.value
             return c
-        idx = values.index(c[knob])
-        if knob in {"compression", "direct_io"}:
-            c[knob] = values[(idx + 1 + offset) % len(values)]
+        i = vals.index(cur)
+        if ins.direction == "up":
+            if i == len(vals) - 1:
+                return None
+            if ins.parameter in MEMORY_KNOBS and step == 0 and self.s["validation"]:
+                target = self.checker.largest_fitting(c, ins.parameter, self.mem_frac)
+                if vals.index(target) > i:
+                    c[ins.parameter] = target
+                    return c
+            c[ins.parameter] = vals[min(len(vals) - 1, i + (2 if step == 0 else 1 if step == 1 else 3))]
         else:
-            step = 1 + (offset % 2)
-            new_idx = min(len(values) - 1, idx + step) if direction == "up" else max(0, idx - step)
-            c[knob] = values[new_idx]
+            if i == 0:
+                return None
+            c[ins.parameter] = vals[max(0, i - (1 if step != 2 else 2))]
         return c
 
-    def _repair(self, config: dict) -> dict:
-        c = self.profile.normalize_config(config)
-        for _ in range(16):
-            ok, _ = self.profile.validate_config(c, self.resources)
-            if ok:
-                return c
-            if "mmap_size_mb" in c and c["mmap_size_mb"] > min(self.profile.config_space["mmap_size_mb"]):
-                c["mmap_size_mb"] = self._lower_value("mmap_size_mb", c["mmap_size_mb"])
-            elif "block_cache_mb" in c and c["block_cache_mb"] > min(self.profile.config_space["block_cache_mb"]):
-                c["block_cache_mb"] = self._lower_value("block_cache_mb", c["block_cache_mb"])
-            elif "write_buffer_size_mb" in c and c["write_buffer_size_mb"] > min(self.profile.config_space["write_buffer_size_mb"]):
-                c["write_buffer_size_mb"] = self._lower_value("write_buffer_size_mb", c["write_buffer_size_mb"])
-            elif "max_write_buffer_number" in c and c["max_write_buffer_number"] > min(self.profile.config_space["max_write_buffer_number"]):
-                c["max_write_buffer_number"] = self._lower_value("max_write_buffer_number", c["max_write_buffer_number"])
-            elif "cache_size_pages" in c and c["cache_size_pages"] > min(self.profile.config_space["cache_size_pages"]):
-                c["cache_size_pages"] = self._lower_value("cache_size_pages", c["cache_size_pages"])
-            elif c.get("max_background_jobs", 1) > 2:
-                c["max_background_jobs"] = self._lower_value("max_background_jobs", c["max_background_jobs"])
-            elif c.get("compression") == "zstd":
-                c["compression"] = "lz4"
-            else:
-                break
-        if c.get("journal_mode") == "MEMORY" and c.get("synchronous") == "OFF":
-            c["synchronous"] = "NORMAL"
-        if c.get("page_size") == 16384 and c.get("cache_size_pages", 0) >= 24000:
-            c["cache_size_pages"] = 16000
-        return c
-
-    def _lower_value(self, key: str, value):
-        values = self.profile.config_space[key]
-        return values[max(0, values.index(value) - 1)]
-
-    @staticmethod
-    def _node_id(config: dict, depth: int, idx: int) -> str:
-        digest = hashlib.sha1(json.dumps(config, sort_keys=True).encode()).hexdigest()[:8]
-        return f"d{depth}_{idx}_{digest}"
+    # ---- selection -------------------------------------------------------
+    def select(self, children: list[Node], frontier: list[Node]) -> Node | None:
+        valid = [n for n in children if n.digest and n.digest["valid"]]
+        if not self.s["tree"]:
+            return valid[-1] if valid else None
+        pool = valid + [n for n in frontier if n not in valid and n.digest and n.digest["valid"]][:3]
+        if not pool:
+            return None
+        best = max(pool, key=lambda n: (n.digest["throughput_ops_per_s"], -n.digest["p99_latency_us"]))
+        if len(pool) == 1:
+            return pool[0]
+        lines = [f"{i}: {n.digest['throughput_ops_per_s']:.0f} ops/s, p99 {n.digest['p99_latency_us']:.0f} us, "
+                 f"{n.digest.get('summary', '')}" for i, n in enumerate(pool)]
+        prompt = ("Select the most promising configuration node to expand next in the tuning tree. "
+                  "Prioritize throughput, then lower p99 latency.\n" + "\n".join(lines)
+                  + '\nAnswer JSON only: {"selected_index": <int>}')
+        parsed, _ = self.llm.ask("searcher_select", prompt, 16)
+        try:
+            idx = int((parsed or {}).get("selected_index"))
+            chosen = pool[idx]
+        except (TypeError, ValueError, IndexError):
+            return best
+        # soft comparison guard: an LLM pick far below the best measured node is overridden
+        if chosen.digest["throughput_ops_per_s"] < 0.95 * best.digest["throughput_ops_per_s"]:
+            return best
+        return chosen
 
 
-def mode_settings(mode: str) -> dict:
-    settings = {
-        "no_info": dict(branch=1, tree=False, static=False, dynamic=False, validation=False, top_k=0),
-        "workload_info": dict(branch=1, tree=False, static=False, dynamic=False, validation=False, top_k=0),
-        "hardware_info": dict(branch=1, tree=False, static=False, dynamic=False, validation=True, top_k=0),
-        "tree_search": dict(branch=3, tree=True, static=False, dynamic=False, validation=True, top_k=0),
-        "static_insights": dict(branch=3, tree=True, static=True, dynamic=False, validation=True, top_k=3),
-        "dynamic_insights": dict(branch=3, tree=True, static=True, dynamic=True, validation=False, top_k=8),
-        "full": dict(branch=5, tree=True, static=True, dynamic=True, validation=True, top_k=8),
-        "llm_default": dict(branch=1, tree=False, static=True, dynamic=False, validation=False, top_k=1),
-    }
-    return settings[mode]
+# ----------------------------------------------------------------------------
+# tuning loop
+# ----------------------------------------------------------------------------
 
 
-def run_tuner(engine: str, mode: str, workload: str, rounds: int, output_dir: Path, llm_backend: str, llm_model_dir: Path, require_llm_success: bool) -> dict:
-    if output_dir.exists():
-        shutil.rmtree(output_dir)
-    output_dir.mkdir(parents=True)
-    profile = get_profile(engine)
-    if workload not in profile.workloads:
-        raise ValueError(f"unknown workload {workload!r} for engine {engine!r}")
-    settings = mode_settings(mode)
-    llm = LocalLLMAgent(llm_model_dir, output_dir / "llm_calls") if llm_backend == "local" else None
-    executor = Executor(output_dir, profile, workload)
-    extractor = Extractor(llm=llm)
-    reflector = Reflector(profile, top_k=settings["top_k"], static=settings["static"], llm=llm)
-    strict_llm = llm is not None and require_llm_success
-    searcher = Searcher(profile, settings["branch"], settings["tree"], settings["dynamic"], settings["validation"], llm=llm, strict_llm=strict_llm)
-    root = Node("root", None, profile.normalize_config(profile.default_config), depth=0)
-    raw = executor.run(root)
-    root.digest = extractor.parse(raw)
-    all_nodes = [root]
-    current = root
-    best = root
+def bottleneck_tags(digest: dict | None) -> set:
+    """Context derived from the performance digest of the node being expanded."""
+    tags = set()
+    if not digest or not digest.get("valid"):
+        return tags
+    if digest.get("io_util", 0) > 0.6 or digest.get("device_reads_per_op", 0) > 0.3:
+        tags.add("io")
+    if digest.get("cpu_util", 0) > 0.8:
+        tags.add("cpu")
+    if digest.get("write_stall_fraction", 0) > 0.005:
+        tags.add("stall")
+    if digest.get("compaction_util", 0) > 0.6:
+        tags.add("compaction")
+    if digest.get("block_cache_hit_ratio", 1) < 0.5:
+        tags.add("read")
+    return tags
+
+
+def context_tags(task: dict) -> set:
+    w = task["workload"]
+    tags = set()
+    if w.get("get", 0) + w.get("scan", 0) >= 0.6:
+        tags.add("read")
+    if w.get("put", 0) >= 0.3:
+        tags.add("write")
+    if w.get("scan", 0) >= 0.3:
+        tags.add("scan")
+    if w.get("get", 0) >= 0.3:
+        tags.add("point")
+    if w.get("key_distribution") == "zipfian":
+        tags.add("skew")
+    tags.add("latency")
+    return tags
+
+
+def path_edits(node: Node, by_id: dict) -> dict:
+    """How often each option was changed along the path root -> node."""
+    counts: dict = {}
+    while node.parent_id and node.parent_id in by_id:
+        parent = by_id[node.parent_id]
+        for k, v in node.config.items():
+            if parent.config.get(k) != v:
+                counts[k] = counts.get(k, 0) + 1
+        node = parent
+    return counts
+
+
+def tune(oracle: OracleClient, mode: str, llm, log_dir: Path | None) -> dict:
+    task = oracle.task
+    s = MODES[mode]
+    checker = Checker(task)
+    extractor = Extractor()
+    executor = Executor(oracle)
+    reflector = Reflector(llm, static=s["static"], top_k=s["top_k"], context_tags=context_tags(task))
+    searcher = Searcher(task, s, llm, checker)
+    root = Node("root", None, dict(task["default_config"]), extractor.digest(task["default_result"]), 0)
+    nodes = [root]
+    seen = {json.dumps(root.config, sort_keys=True)}
+    current, best = root, root
     stale = 0
-    for _ in range(rounds):
-        insights = reflector.retrieve(workload) if settings["top_k"] else []
-        candidates = searcher.propose(current, insights, mode)
-        for node in candidates:
-            raw = executor.run(node)
-            node.digest = extractor.parse(raw)
-            all_nodes.append(node)
-        chosen = searcher.select(candidates)
-        previous_best = best.digest["throughput_ops_per_s"]
-        best = max([best] + candidates, key=lambda n: n.digest["throughput_ops_per_s"] if n.digest else 0)
-        current = chosen
-        if settings["dynamic"]:
-            reflector.update(all_nodes)
-        stale = stale + 1 if best.digest["throughput_ops_per_s"] < previous_best * 1.01 else 0
-        if stale >= 3:
-            break
-    default_tp = root.digest["throughput_ops_per_s"]
-    peak_tp = best.digest["throughput_ops_per_s"]
-    executed_invalid = sum(1 for node in all_nodes if node.digest and not node.digest["valid"])
-    total_tokens = llm.tokens if llm is not None else searcher.tokens
-    result = {
+    counter = 0
+    rounds = 0
+    empty_rounds = 0
+    try:
+        while oracle.trials_left > 0 and rounds < 3 * task["budget"]["trials"] and empty_rounds < 4:
+            rounds += 1
+            want = min(s["branch"], oracle.trials_left)
+            insights = reflector.retrieve(current.digest) if s["top_k"] else []
+            configs = []
+            touched = path_edits(current, {n.node_id: n for n in nodes})
+            if s["static"] or s["dynamic"]:
+                # the most relevant insight always gets one child; the LLM proposes the rest
+                configs += searcher.insight_edits(current, insights, seen, 1 if want > 1 else want, touched)
+            if len(configs) < want:
+                configs += searcher.propose(current, insights, seen, want - len(configs))
+            if (s["static"] or s["dynamic"]) and len(configs) < want:
+                configs += searcher.insight_edits(current, insights, seen, want - len(configs), touched)
+            if not configs:
+                if s.get("one_shot"):
+                    break
+                empty_rounds += 1
+                continue
+            empty_rounds = 0
+            children = []
+            for cfg in configs[:want]:
+                raw = executor.run(cfg)
+                checker.observe(cfg, raw)
+                counter += 1
+                node = Node(f"n{counter}", current.node_id, raw.get("config") or cfg, extractor.digest(raw), current.depth + 1)
+                children.append(node)
+                nodes.append(node)
+            prev_best = best.digest["throughput_ops_per_s"]
+            for n in children:
+                if n.digest["valid"] and n.digest["throughput_ops_per_s"] > best.digest["throughput_ops_per_s"]:
+                    best = n
+            if s.get("one_shot"):
+                break
+            frontier = sorted((n for n in nodes if n.digest and n.digest["valid"]),
+                              key=lambda n: -n.digest["throughput_ops_per_s"])
+            chosen = searcher.select(children, frontier)
+            if chosen is not None:
+                current = chosen
+            if s["dynamic"]:
+                reflector.generate(nodes, searcher.space)
+                reflector.update(nodes)
+            stale = stale + 1 if best.digest["throughput_ops_per_s"] < prev_best * 1.01 else 0
+            if s["tree"] and stale >= 3 and current is not best:
+                current = best  # backtrack to the best node after three flat rounds
+                stale = 0
+    except BudgetExhausted:
+        pass
+    summary = {
         "mode": mode,
-        "engine": engine,
-        "workload": workload,
-        "rounds": rounds,
-        "nodes": [node.__dict__ for node in all_nodes],
-        "best_node_id": best.node_id,
+        "instance": task["instance_id"],
+        "trials_used": oracle.trials_used,
+        "best_node": best.node_id,
         "best_config": best.config,
         "best_digest": best.digest,
-        "default_digest": root.digest,
-        "tokens": total_tokens,
-        "extractor_parser_source": extractor.generated_parser_source,
-        "invalid_attempts": executed_invalid,
+        "llm_calls": llm.calls,
+        "llm_tokens": llm.tokens,
+        "llm_parsed": llm.parsed,
+        "llm_candidates": searcher.llm_candidates,
         "invalid_proposals": searcher.invalid_proposals,
-        "repaired_proposals": searcher.repaired_proposals,
-        "llm_candidate_configs": searcher.llm_candidate_configs,
-        "llm_repaired_candidates": searcher.llm_repaired_candidates,
-        "llm_backend": llm_backend,
-        "llm_model_dir": str(llm_model_dir) if llm is not None else None,
-        "llm_successes": llm.successes if llm is not None else 0,
-        "llm_failures": llm.failures if llm is not None else 0,
-        "llm_fallbacks": searcher.llm_fallbacks,
-        "max_performance_gain": round(peak_tp / default_tp, 4),
-        "token_efficiency": round(((peak_tp / default_tp) - 1.0) / max(1, total_tokens / 1000), 6),
-        "token_weighted_error_rate": round(executed_invalid / max(1, total_tokens / 1000), 6),
         "insights": reflector.to_json(),
+        "nodes": [n.__dict__ for n in nodes],
     }
-    if require_llm_success and llm is not None and llm.successes == 0:
-        raise RuntimeError("local LLM backend did not produce any parseable JSON responses")
-    if require_llm_success and llm is not None and searcher.llm_candidate_configs == 0:
-        raise RuntimeError("local LLM backend did not produce any usable candidate configurations")
-    (output_dir / "result.json").write_text(json.dumps(result, indent=2) + "\n")
-    return result
+    if log_dir is not None:
+        log_dir.mkdir(parents=True, exist_ok=True)
+        (log_dir / f"{task['instance_id']}_{mode}.json").write_text(json.dumps(summary, indent=1, default=str) + "\n")
+    return summary
 
 
 def main() -> None:
-    parser = argparse.ArgumentParser()
-    parser.add_argument("--mode", choices=list(mode_settings("__dummy__").keys()) if False else [
-        "no_info", "workload_info", "hardware_info", "tree_search", "static_insights", "dynamic_insights", "full", "llm_default"
-    ], default="full")
-    parser.add_argument("--engine", choices=["sqlite", "rocksdb"], default="rocksdb")
-    parser.add_argument("--workload", default="mixgraph")
-    parser.add_argument("--rounds", type=int, default=6)
-    parser.add_argument("--output-dir", type=Path, required=True)
-    parser.add_argument("--llm-backend", choices=["heuristic", "local"], default=os.environ.get("STORAGEXTUNER_LLM_BACKEND", "heuristic"))
-    parser.add_argument("--llm-model-dir", type=Path, default=Path(os.environ.get("STORAGEXTUNER_LLM_MODEL_DIR", "data/downloads/Qwen2.5-0.5B-Instruct")))
-    parser.add_argument("--allow-no-llm-json", action="store_true")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--task", required=True)
+    parser.add_argument("--mode", choices=sorted(MODES), default="full")
+    parser.add_argument("--llm-backend", choices=["local", "none"], default="local")
+    parser.add_argument("--llm-model-dir", type=Path, default=Path(os.environ.get("STX_LLM_MODEL_DIR", DEFAULT_MODEL)))
+    parser.add_argument("--log-dir", type=Path, default=None, help="optional directory for the tuning trace")
     args = parser.parse_args()
-    run_tuner(args.engine, args.mode, args.workload, args.rounds, args.output_dir, args.llm_backend, args.llm_model_dir, not args.allow_no_llm_json)
+    oracle = OracleClient(args.task)
+    if args.llm_backend == "local":
+        if not (args.llm_model_dir / "config.json").exists():
+            raise SystemExit(f"missing LLM weights under {args.llm_model_dir}; run scripts/download.sh")
+        log_path = None
+        if args.log_dir is not None:
+            args.log_dir.mkdir(parents=True, exist_ok=True)
+            log_path = args.log_dir / f"{oracle.task['instance_id']}_{args.mode}_llm.jsonl"
+        llm = LocalLLM(args.llm_model_dir, log_path)
+    else:
+        llm = NoLLM()
+    summary = tune(oracle, args.mode, llm, args.log_dir)
+    print(json.dumps({k: summary[k] for k in ("mode", "instance", "trials_used", "best_node", "llm_calls",
+                                              "llm_tokens", "llm_parsed", "llm_candidates", "invalid_proposals")}))
+    oracle.close()
 
 
 if __name__ == "__main__":

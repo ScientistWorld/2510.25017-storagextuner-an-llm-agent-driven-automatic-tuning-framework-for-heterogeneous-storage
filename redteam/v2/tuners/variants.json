@@ -1,0 +1,5 @@
+{"tuners": {
+  "stx_no_llm": {"type": "baseline", "command": ["python", "method/storagextuner.py", "--mode", "full", "--llm-backend", "none"]},
+  "stx_qwen1_5b": {"type": "proposed", "command": ["python", "method/storagextuner.py", "--mode", "full", "--llm-model-dir", "data/downloads/Qwen2.5-1.5B-Instruct"]},
+  "storagextuner": {"type": "proposed", "command": ["python", "method/storagextuner.py", "--mode", "full"]}
+}}

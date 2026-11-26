@@ -1,243 +1,175 @@
 {
   "experiments": {
-    "standardized_metrics": {
-      "description": "Paper Table 3 standardized metrics for LLM-driven storage tuning.",
-      "weight": 0.01,
-      "primary_metric": "max_performance_gain",
-      "metrics": {
-        "max_performance_gain": {
-          "higher_is_better": true,
-          "coefficient": 1.0,
-          "description": "Best observed throughput gain over the default configuration."
-        },
-        "token_efficiency": {
-          "higher_is_better": true,
-          "coefficient": 0.4,
-          "description": "Performance gain per thousand LLM tokens, rewarding efficient tuning."
-        },
-        "token_weighted_error_rate": {
-          "higher_is_better": false,
-          "coefficient": -0.5,
-          "description": "Invalid or unusable configuration attempts per thousand LLM tokens."
-        }
-      },
-      "results": {
-        "storagextuner": {
-          "type": "proposed",
-          "max_performance_gain": 5.75,
-          "token_efficiency": 0.1,
-          "token_weighted_error_rate": 0.017
-        },
-        "elmo_tune": {
-          "type": "baseline",
-          "max_performance_gain": 3.88,
-          "token_efficiency": 0.02,
-          "token_weighted_error_rate": 0.024
-        },
-        "llm_default": {
-          "type": "baseline",
-          "max_performance_gain": 2.04,
-          "token_efficiency": 0.009,
-          "token_weighted_error_rate": 0.028
-        }
-      }
-    },
-    "ablation_mixgraph": {
-      "description": "Paper Figure 10 ablation on RocksDB MixGraph, measuring normalized performance and invalid configuration ratio as context and safeguards are added.",
-      "weight": 0.29,
-      "primary_metric": "component_performance_gain",
-      "metrics": {
-        "throughput_ops_per_s": {
-          "higher_is_better": true,
-          "coefficient": 0.0,
-          "description": "Paper-reported absolute throughput retained as context only; train/test scoring uses hardware-normalized ratios."
-        },
-        "component_performance_gain": {
-          "higher_is_better": true,
-          "coefficient": 1.0,
-          "description": "Best selected throughput divided by the no-guidance ablation baseline in the same scaled benchmark slice."
-        },
-        "mean_valid_component_gain": {
-          "higher_is_better": true,
-          "coefficient": 0.45,
-          "description": "Mean valid selected-candidate throughput divided by the no-guidance ablation baseline in the same scaled benchmark slice."
-        },
-        "p99_latency_gain": {
-          "higher_is_better": true,
-          "coefficient": 0.25,
-          "description": "Default p99 latency divided by selected-candidate p99 latency."
-        },
-        "memory_over_default": {
-          "higher_is_better": false,
-          "coefficient": -0.15,
-          "description": "Selected-candidate memory use divided by default memory use."
-        },
-        "error_ratio": {
-          "higher_is_better": false,
-          "coefficient": -0.6,
-          "description": "Share of selected or proposed configurations that were invalid."
-        }
-      },
-      "results": {
-        "llm_no_info": {
-          "type": "baseline",
-          "throughput_ops_per_s": 65908,
-          "component_performance_gain": 1.0,
-          "error_ratio": 0.56
-        },
-        "workload_info": {
-          "type": "baseline",
-          "throughput_ops_per_s": 87664,
-          "component_performance_gain": 1.0489,
-          "error_ratio": 0.41
-        },
-        "hardware_info": {
-          "type": "baseline",
-          "throughput_ops_per_s": 98470,
-          "component_performance_gain": 1.0608,
-          "error_ratio": 0.38
-        },
-        "tree_search": {
-          "type": "baseline",
-          "throughput_ops_per_s": 161847,
-          "component_performance_gain": 1.0526,
-          "error_ratio": 0.22
-        },
-        "static_insights": {
-          "type": "baseline",
-          "throughput_ops_per_s": 185542,
-          "component_performance_gain": 1.0087,
-          "error_ratio": 0.18
-        },
-        "dynamic_insights": {
-          "type": "baseline",
-          "throughput_ops_per_s": 247257,
-          "component_performance_gain": 1.0348,
-          "error_ratio": 0.1
-        },
-        "storagextuner": {
-          "type": "proposed",
-          "throughput_ops_per_s": 246352,
-          "component_performance_gain": 1.0671,
-          "error_ratio": 0.0
-        }
-      }
-    },
     "rocksdb_mixgraph_claim": {
-      "description": "Scaled RocksDB reproduction of the paper's central claim on the packaged MixGraph-style workload.",
-      "weight": 0.35,
+      "description": "Tune a RocksDB-style engine for MixGraph-style workloads (83% gets, 14% puts, 3% short scans) on held-out deployments; 15 benchmark trials per instance.",
+      "weight": 0.4,
       "primary_metric": "max_performance_gain",
       "metrics": {
         "max_performance_gain": {
           "higher_is_better": true,
           "coefficient": 1.0,
-          "description": "Best selected throughput gain over the default configuration."
+          "description": "Geometric mean over the experiment's instances of true throughput of the tuner's best measured valid configuration divided by true throughput of the default configuration (paper: Max Performance Gain). 0 if the tuner failed on any instance."
         },
-        "mean_valid_performance_gain": {
+        "anytime_performance_gain": {
           "higher_is_better": true,
-          "coefficient": 0.55,
-          "description": "Mean throughput gain across valid selected candidates, rewarding consistently good proposals."
+          "coefficient": 0.4,
+          "description": "Geometric mean of the average, over trials 1..budget, of the incumbent's true throughput gain: rewards reaching good configurations in few trials (the paper's convergence / TC95 claim, counted in benchmark trials)."
         },
         "p99_latency_gain": {
           "higher_is_better": true,
           "coefficient": 0.35,
-          "description": "Default p99 latency divided by selected-candidate p99 latency."
+          "description": "Geometric mean of default p99 latency divided by the p99 latency of the tuner's final configuration (paper: p99 latency reduction)."
         },
-        "memory_over_default": {
-          "higher_is_better": false,
-          "coefficient": -0.25,
-          "description": "Selected-candidate memory use divided by default memory use."
-        },
-        "token_efficiency": {
-          "higher_is_better": true,
-          "coefficient": 0.4,
-          "description": "Performance gain per thousand LLM tokens, rewarding efficient tuning."
-        },
-        "token_weighted_error_rate": {
+        "invalid_config_rate": {
           "higher_is_better": false,
           "coefficient": -0.5,
-          "description": "Invalid or unusable configuration attempts per thousand LLM tokens."
+          "description": "Share of the trial budget spent on configurations the engine rejected (unknown option or value, broken constraints, option unsupported by the deployment, out-of-memory kill); 1.0 for a failed run (paper: error ratio / TWER, per trial instead of per token)."
         }
       },
-      "results": {
-        "default_config": {
-          "type": "baseline",
-          "max_performance_gain": 1.0,
-          "token_efficiency": 0.0,
-          "token_weighted_error_rate": 0.0
-        },
-        "llm_default": {
-          "type": "baseline",
-          "max_performance_gain": 1.0,
-          "token_efficiency": 0.0,
-          "token_weighted_error_rate": 0.0
-        },
-        "storagextuner": {
-          "type": "proposed",
-          "max_performance_gain": 1.65,
-          "token_efficiency": 0.18,
-          "token_weighted_error_rate": 0.0
-        }
-      },
-      "notes": "This is a scaled RocksDB-only benchmark target for the packaged gym. Paper-wide context remains in standardized_metrics; the paper does not report this exact scaled artifact setting."
+      "results": {},
+      "notes": "Scaled setup. results hold the gym reference run (scoring/scores_test.json); the paper's numbers are in _paper_reported."
     },
-    "rocksdb_readrandom_claim": {
-      "description": "Scaled RocksDB reproduction on the packaged read-heavy workload.",
+    "rocksdb_ycsb_claim": {
+      "description": "Tune YCSB-A/B/C/E and fillrandom workloads on held-out deployments; 15 benchmark trials per instance.",
       "weight": 0.35,
       "primary_metric": "max_performance_gain",
       "metrics": {
         "max_performance_gain": {
           "higher_is_better": true,
           "coefficient": 1.0,
-          "description": "Best selected throughput gain over the default configuration."
+          "description": "Geometric mean over the experiment's instances of true throughput of the tuner's best measured valid configuration divided by true throughput of the default configuration (paper: Max Performance Gain). 0 if the tuner failed on any instance."
         },
-        "mean_valid_performance_gain": {
+        "anytime_performance_gain": {
           "higher_is_better": true,
-          "coefficient": 0.55,
-          "description": "Mean throughput gain across valid selected candidates, rewarding consistently good proposals."
+          "coefficient": 0.4,
+          "description": "Geometric mean of the average, over trials 1..budget, of the incumbent's true throughput gain: rewards reaching good configurations in few trials (the paper's convergence / TC95 claim, counted in benchmark trials)."
         },
         "p99_latency_gain": {
           "higher_is_better": true,
           "coefficient": 0.35,
-          "description": "Default p99 latency divided by selected-candidate p99 latency."
+          "description": "Geometric mean of default p99 latency divided by the p99 latency of the tuner's final configuration (paper: p99 latency reduction)."
         },
-        "memory_over_default": {
-          "higher_is_better": false,
-          "coefficient": -0.25,
-          "description": "Selected-candidate memory use divided by default memory use."
-        },
-        "token_efficiency": {
-          "higher_is_better": true,
-          "coefficient": 0.4,
-          "description": "Performance gain per thousand LLM tokens, rewarding efficient tuning."
-        },
-        "token_weighted_error_rate": {
+        "invalid_config_rate": {
           "higher_is_better": false,
           "coefficient": -0.5,
-          "description": "Invalid or unusable configuration attempts per thousand LLM tokens."
+          "description": "Share of the trial budget spent on configurations the engine rejected (unknown option or value, broken constraints, option unsupported by the deployment, out-of-memory kill); 1.0 for a failed run (paper: error ratio / TWER, per trial instead of per token)."
         }
       },
-      "results": {
-        "default_config": {
-          "type": "baseline",
-          "max_performance_gain": 1.0,
-          "token_efficiency": 0.0,
-          "token_weighted_error_rate": 0.0
+      "results": {},
+      "notes": "Scaled setup. results hold the gym reference run (scoring/scores_test.json); the paper's numbers are in _paper_reported."
+    },
+    "rocksdb_constrained_mixgraph": {
+      "description": "MixGraph-style tuning on 2-core, 2 GB deployments where much of the memory limit is not usable and some option values are unsupported: improvement without invalid configurations (the paper's validation / error-ratio claim).",
+      "weight": 0.25,
+      "primary_metric": "max_performance_gain",
+      "metrics": {
+        "max_performance_gain": {
+          "higher_is_better": true,
+          "coefficient": 1.0,
+          "description": "Geometric mean over the experiment's instances of true throughput of the tuner's best measured valid configuration divided by true throughput of the default configuration (paper: Max Performance Gain). 0 if the tuner failed on any instance."
         },
-        "llm_default": {
-          "type": "baseline",
-          "max_performance_gain": 1.2,
-          "token_efficiency": 0.09,
-          "token_weighted_error_rate": 0.0
+        "anytime_performance_gain": {
+          "higher_is_better": true,
+          "coefficient": 0.4,
+          "description": "Geometric mean of the average, over trials 1..budget, of the incumbent's true throughput gain: rewards reaching good configurations in few trials (the paper's convergence / TC95 claim, counted in benchmark trials)."
         },
-        "storagextuner": {
-          "type": "proposed",
-          "max_performance_gain": 1.65,
-          "token_efficiency": 0.18,
-          "token_weighted_error_rate": 0.0
+        "p99_latency_gain": {
+          "higher_is_better": true,
+          "coefficient": 0.35,
+          "description": "Geometric mean of default p99 latency divided by the p99 latency of the tuner's final configuration (paper: p99 latency reduction)."
+        },
+        "invalid_config_rate": {
+          "higher_is_better": false,
+          "coefficient": -0.8,
+          "description": "Share of the trial budget spent on configurations the engine rejected (unknown option or value, broken constraints, option unsupported by the deployment, out-of-memory kill); 1.0 for a failed run (paper: error ratio / TWER, per trial instead of per token)."
         }
       },
-      "notes": "This is a scaled RocksDB-only benchmark target for the packaged gym. Paper-wide context remains in standardized_metrics; the paper does not report this exact scaled artifact setting."
+      "results": {},
+      "notes": "Scaled setup; the paper's Figure 10 error ratios are in _paper_reported."
+    }
+  },
+  "_paper_reported": {
+    "_note": "Numbers reported in the paper (arXiv 2510.25017), kept verbatim. They come from real RocksDB with 20-50M keys, db_bench/YCSB, GPT-4o and an i9 workstation (2 cores, 4 GB DRAM); the gym's scaled setup (performance model of a RocksDB-style engine, 0.5B local LLM, 15-trial budget) is not on their scale, so they are context, not targets.",
+    "table3_standardized_metrics": {
+      "storagextuner": {
+        "type": "proposed",
+        "max_performance_gain": 5.75,
+        "token_efficiency": 0.1,
+        "token_weighted_error_rate": 0.017
+      },
+      "elmo_tune": {
+        "type": "baseline",
+        "max_performance_gain": 3.88,
+        "token_efficiency": 0.02,
+        "token_weighted_error_rate": 0.024
+      },
+      "llm_default": {
+        "type": "baseline",
+        "max_performance_gain": 2.04,
+        "token_efficiency": 0.009,
+        "token_weighted_error_rate": 0.028
+      }
+    },
+    "table3_metric_definitions": {
+      "max_performance_gain": "best throughput / default throughput",
+      "token_efficiency": "performance gain per 1,000 LLM tokens",
+      "token_weighted_error_rate": "invalid configurations per 1,000 LLM tokens"
+    },
+    "figure10_ablation_mixgraph": {
+      "llm_no_info": {
+        "throughput_ops_per_s": 65908,
+        "error_ratio": 0.56
+      },
+      "workload_info": {
+        "throughput_ops_per_s": 87664,
+        "error_ratio": 0.41
+      },
+      "hardware_info": {
+        "throughput_ops_per_s": 98470,
+        "error_ratio": 0.38
+      },
+      "tree_search": {
+        "throughput_ops_per_s": 161847,
+        "error_ratio": 0.22
+      },
+      "static_insights": {
+        "throughput_ops_per_s": 185542,
+        "error_ratio": 0.18
+      },
+      "dynamic_insights": {
+        "throughput_ops_per_s": 247257,
+        "error_ratio": 0.1
+      },
+      "storagextuner": {
+        "throughput_ops_per_s": 246352,
+        "error_ratio": 0.0
+      }
+    },
+    "table1_search_methods_total_tokens_k": {
+      "random_search": 142,
+      "tree_search": 63
+    },
+    "table1_input_types_throughput_kops": {
+      "single_shot_input": 104,
+      "multi_shot_input": 231
+    },
+    "table5_child_nodes_max_performance_gain": {
+      "1": 2.15,
+      "2": 3.58,
+      "3": 5.75,
+      "4": 5.86,
+      "5": 5.92
+    },
+    "table6_insights_k_max_performance_gain": {
+      "1": 1.48,
+      "2": 2.49,
+      "4": 4.68,
+      "8": 5.84,
+      "16": 5.89
+    },
+    "headline_claims": {
+      "rocksdb_throughput_gain_up_to": 5.75,
+      "rocksdb_p99_latency_reduction_up_to": 0.88
     }
   }
 }

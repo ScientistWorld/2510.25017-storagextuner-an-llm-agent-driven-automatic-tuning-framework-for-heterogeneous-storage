@@ -1,17 +1,11 @@
 #!/bin/bash
-# Evaluate the held-out test slice for every method scored on train.
+# Hidden test: run every tuner registered in baseline/tuners.json and
+# method/tuners.json on the held-out instances in eval/test/ and score it.
+# Takes no arguments; always rewrites scoring/scores_test.json (the old file
+# is deleted first, so a failed run never leaves stale scores behind).
 
 set -euo pipefail
 
 cd /home/user
-
-ARTIFACTS="${1:-artifacts}"
-if [ "$#" -gt 0 ]; then
-  shift
-fi
-mkdir -p scoring
-python eval/test/evaluate.py \
-  --artifacts "$ARTIFACTS" \
-  --train-scores scoring/scores_train.json \
-  --output scoring/scores_test.json \
-  "$@"
+rm -f scoring/scores_test.json
+python eval/test/evaluate.py --output scoring/scores_test.json

@@ -1,0 +1,7 @@
+{
+  "_comment": "Tuners scored by scripts/evaluate_train.sh and scripts/evaluate_test.sh (together with baseline/tuners.json). Each command is started once per instance with --task <task.json> appended. Register a new method by adding an entry.",
+  "tuners": {
+    "llm_default": {"type": "baseline", "command": ["python", "method/storagextuner.py", "--mode", "llm_default"]},
+    "storagextuner": {"type": "proposed", "command": ["python", "method/storagextuner.py", "--mode", "full"]}
+  }
+}

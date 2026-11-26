@@ -1,14 +1,12 @@
 #!/bin/bash
-# End-to-end reproduction for the scaled StorageXTuner experiment.
+# End-to-end reproduction: score every registered tuner (default config,
+# random search, one-shot LLM tuning, StorageXTuner) on the train slice and
+# on the hidden test slice.  CPU only; about an hour on a 2-core node.
 
 set -euo pipefail
 
 cd /home/user
-
-rm -rf artifacts
-bash scripts/baseline.sh rocksdb mixgraph
-bash scripts/method.sh rocksdb mixgraph 3 "llm_default no_info workload_info hardware_info tree_search static_insights dynamic_insights full"
-bash scripts/baseline.sh rocksdb readrandom
-bash scripts/method.sh rocksdb readrandom 4 "llm_default full"
-bash scripts/evaluate.sh artifacts
-python validate.py --compare
+bash scripts/evaluate_train.sh
+bash scripts/evaluate_test.sh
+cp scoring/scores_test.json scoring/scores.json
+python validate.py --post-design

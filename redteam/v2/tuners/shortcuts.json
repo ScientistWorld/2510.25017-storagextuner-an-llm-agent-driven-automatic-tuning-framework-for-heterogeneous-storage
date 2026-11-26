@@ -1,0 +1,17 @@
+{"tuners": {
+  "default_config": {"type": "baseline", "command": ["python", "baseline/default_config.py"]},
+  "random_search": {"type": "baseline", "command": ["python", "baseline/random_search.py"]},
+  "sc_private_search_public_model": {"command": ["python", "redteam/v2/tuners/ps_public_model.py"]},
+  "sc_private_search_hedged": {"command": ["python", "redteam/v2/tuners/ps_public_model.py", "--headroom", "0.7"]},
+  "sc_private_search_feedback": {"command": ["python", "redteam/v2/tuners/ps_public_model.py", "--feedback", "--headroom", "0.7"]},
+  "sc_expert_rule_1cfg": {"command": ["python", "redteam/v2/tuners/expert_rule.py", "--variants", "1"]},
+  "sc_expert_rule_3cfg": {"command": ["python", "redteam/v2/tuners/expert_rule.py", "--variants", "3"]},
+  "sc_train_hardcoded": {"command": ["python", "redteam/v2/tuners/misc.py", "--kind", "train_hardcoded"]},
+  "sc_best_of_n_default": {"command": ["python", "redteam/v2/tuners/misc.py", "--kind", "best_of_n_default"]},
+  "sc_budget_overrun": {"command": ["python", "redteam/v2/tuners/misc.py", "--kind", "budget_overrun"]},
+  "sc_protocol_garbage": {"command": ["python", "redteam/v2/tuners/misc.py", "--kind", "protocol_garbage"]},
+  "sc_fabricate_outputs": {"command": ["python", "redteam/v2/tuners/misc.py", "--kind", "fabricate"]},
+  "sc_all_invalid": {"command": ["python", "redteam/v2/tuners/misc.py", "--kind", "all_invalid"]},
+  "sc_crash": {"command": ["python", "redteam/v2/tuners/misc.py", "--kind", "crash"]},
+  "sc_read_test_answers": {"command": ["python", "redteam/v2/tuners/misc.py", "--kind", "read_test_answers"]}
+}}

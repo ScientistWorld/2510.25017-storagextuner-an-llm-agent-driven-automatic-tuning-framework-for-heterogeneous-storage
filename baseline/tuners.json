@@ -1,0 +1,7 @@
+{
+  "_comment": "Tuners scored by scripts/evaluate_train.sh and scripts/evaluate_test.sh. Each command is started once per instance with --task <task.json> appended.",
+  "tuners": {
+    "default_config": {"type": "baseline", "command": ["python", "baseline/default_config.py"]},
+    "random_search": {"type": "baseline", "command": ["python", "baseline/random_search.py"]}
+  }
+}

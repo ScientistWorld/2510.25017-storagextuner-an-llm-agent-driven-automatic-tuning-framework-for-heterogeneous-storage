@@ -1,12 +1,7 @@
 #!/bin/bash
-# Run the default storage-engine configuration baseline.
+# Score the baselines (default configuration, random search) on the train slice.
 
 set -euo pipefail
 
 cd /home/user
-
-ENGINE="${1:-rocksdb}"
-WORKLOAD="${2:-mixgraph}"
-ARTIFACT_ROOT="${3:-artifacts}"
-python baseline/default_config.py --engine "$ENGINE" --workload "$WORKLOAD" --output-dir "$ARTIFACT_ROOT/$ENGINE/$WORKLOAD/default_config"
-bash scripts/evaluate.sh "$ARTIFACT_ROOT" --allow-partial
+python eval/train/evaluate.py --registry baseline/tuners.json --output tmp/baselines_train.json

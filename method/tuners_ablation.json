@@ -1,0 +1,11 @@
+{
+  "_comment": "Paper Figure 10 ablation ladder of the reference method. Not part of the default registry (it would multiply the hidden-test cost); run it with scripts/ablation.sh.",
+  "tuners": {
+    "llm_no_info": {"type": "baseline", "command": ["python", "method/storagextuner.py", "--mode", "no_info"]},
+    "workload_info": {"type": "baseline", "command": ["python", "method/storagextuner.py", "--mode", "workload_info"]},
+    "hardware_info": {"type": "baseline", "command": ["python", "method/storagextuner.py", "--mode", "hardware_info"]},
+    "tree_search": {"type": "baseline", "command": ["python", "method/storagextuner.py", "--mode", "tree_search"]},
+    "static_insights": {"type": "baseline", "command": ["python", "method/storagextuner.py", "--mode", "static_insights"]},
+    "dynamic_insights": {"type": "baseline", "command": ["python", "method/storagextuner.py", "--mode", "dynamic_insights"]}
+  }
+}

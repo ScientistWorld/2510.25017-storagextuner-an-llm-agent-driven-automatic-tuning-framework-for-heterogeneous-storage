@@ -1,13 +1,9 @@
 #!/bin/bash
-# Evaluate artifacts produced by baseline/ or method/.
+# Development scoring: the train slice (scripts/evaluate_train.sh), copied to
+# scoring/scores.json.  The ranked numbers come from scripts/evaluate_test.sh.
 
 set -euo pipefail
 
 cd /home/user
-
-ARTIFACTS="${1:-artifacts}"
-if [ "$#" -gt 0 ]; then
-  shift
-fi
-mkdir -p scoring
-python eval/evaluate_results.py --artifacts "$ARTIFACTS" --output scoring/scores.json "$@"
+bash scripts/evaluate_train.sh "$@"
+cp scoring/scores_train.json scoring/scores.json
