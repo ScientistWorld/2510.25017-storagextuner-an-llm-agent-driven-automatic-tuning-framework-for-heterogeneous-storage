@@ -5,4 +5,4 @@ action: submit
 gpus: 0
 test: false
 milestone: secondary_claims
-notes: "Hardening verification (CPU): reference run of the rebuilt gym (hidden test alone, then train), shortcut probes, ablation ladder, noise redraws, Qwen-1.5B better variant. Resumable via redteam/v2/run_all.sh."
+notes: "Resume hardening verification (CPU, per-session resume cache): train reference, K=16/K=1 insight variants, noise redraws, Qwen-1.5B variant. Finished units (hidden-test reference, shortcuts, ablation) are skipped."
