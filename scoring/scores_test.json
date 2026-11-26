@@ -1,113 +1,484 @@
 {
   "slice": "test",
+  "budget_trials": 15,
+  "instances": 12,
   "experiments": {
     "rocksdb_mixgraph_claim": {
       "results": {
         "default_config": {
           "max_performance_gain": 1.0,
-          "mean_valid_performance_gain": 1.0,
           "p99_latency_gain": 1.0,
-          "memory_over_default": 1.0,
-          "token_efficiency": 0.0,
-          "token_weighted_error_rate": 0.0
+          "anytime_performance_gain": 1.0,
+          "invalid_config_rate": 0.0
+        },
+        "random_search": {
+          "max_performance_gain": 2.6535,
+          "p99_latency_gain": 1.5114,
+          "anytime_performance_gain": 2.3798,
+          "invalid_config_rate": 0.5333
         },
         "llm_default": {
           "max_performance_gain": 1.0,
-          "mean_valid_performance_gain": 0.9197,
           "p99_latency_gain": 1.0,
-          "memory_over_default": 1.0,
-          "token_efficiency": 0.0,
-          "token_weighted_error_rate": 0.226244
+          "anytime_performance_gain": 1.0,
+          "invalid_config_rate": 0.0
         },
         "storagextuner": {
-          "max_performance_gain": 1.0,
-          "mean_valid_performance_gain": 0.9591,
-          "p99_latency_gain": 1.0,
-          "memory_over_default": 1.0,
-          "token_efficiency": 0.0,
-          "token_weighted_error_rate": 0.0
+          "max_performance_gain": 4.4283,
+          "p99_latency_gain": 2.3302,
+          "anytime_performance_gain": 3.8641,
+          "invalid_config_rate": 0.1
         }
       }
     },
-    "rocksdb_readrandom_claim": {
+    "rocksdb_ycsb_claim": {
       "results": {
         "default_config": {
           "max_performance_gain": 1.0,
-          "mean_valid_performance_gain": 1.0,
           "p99_latency_gain": 1.0,
-          "memory_over_default": 1.0,
-          "token_efficiency": 0.0,
-          "token_weighted_error_rate": 0.0
+          "anytime_performance_gain": 1.0,
+          "invalid_config_rate": 0.0
+        },
+        "random_search": {
+          "max_performance_gain": 2.8919,
+          "p99_latency_gain": 6.8965,
+          "anytime_performance_gain": 2.5131,
+          "invalid_config_rate": 0.6267
         },
         "llm_default": {
-          "max_performance_gain": 1.0297,
-          "mean_valid_performance_gain": 1.0297,
-          "p99_latency_gain": 0.9474,
-          "memory_over_default": 0.3333,
-          "token_efficiency": 0.006718,
-          "token_weighted_error_rate": 0.226449
+          "max_performance_gain": 1.0,
+          "p99_latency_gain": 1.0,
+          "anytime_performance_gain": 1.0,
+          "invalid_config_rate": 0.0
         },
         "storagextuner": {
-          "max_performance_gain": 1.1723,
-          "mean_valid_performance_gain": 1.0868,
-          "p99_latency_gain": 1.0448,
-          "memory_over_default": 0.3333,
-          "token_efficiency": 0.008809,
-          "token_weighted_error_rate": 0.102255
+          "max_performance_gain": 3.6865,
+          "p99_latency_gain": 6.3112,
+          "anytime_performance_gain": 3.3959,
+          "invalid_config_rate": 0.0933
         }
       }
     },
-    "ablation_mixgraph": {
+    "rocksdb_constrained_mixgraph": {
       "results": {
-        "llm_no_info": {
-          "component_performance_gain": 1.0,
-          "mean_valid_component_gain": 1.0,
-          "p99_latency_gain": 0.9962,
-          "memory_over_default": 0.4167,
-          "error_ratio": 0.333333
-        },
-        "workload_info": {
-          "component_performance_gain": 1.0724,
-          "mean_valid_component_gain": 1.0724,
-          "p99_latency_gain": 1.0754,
-          "memory_over_default": 0.4167,
-          "error_ratio": 0.333333
-        },
-        "hardware_info": {
-          "component_performance_gain": 1.0331,
-          "mean_valid_component_gain": 1.012,
+        "default_config": {
+          "max_performance_gain": 1.0,
           "p99_latency_gain": 1.0,
-          "memory_over_default": 1.0,
-          "error_ratio": 0.333333
+          "anytime_performance_gain": 1.0,
+          "invalid_config_rate": 0.0
         },
-        "tree_search": {
-          "component_performance_gain": 1.0467,
-          "mean_valid_component_gain": 1.013,
-          "p99_latency_gain": 1.0622,
-          "memory_over_default": 0.25,
-          "error_ratio": 0.0
+        "random_search": {
+          "max_performance_gain": 2.1936,
+          "p99_latency_gain": 1.8416,
+          "anytime_performance_gain": 2.0462,
+          "invalid_config_rate": 0.7111
         },
-        "static_insights": {
-          "component_performance_gain": 1.0137,
-          "mean_valid_component_gain": 0.9825,
-          "p99_latency_gain": 1.0021,
-          "memory_over_default": 0.5,
-          "error_ratio": 0.142857
-        },
-        "dynamic_insights": {
-          "component_performance_gain": 1.0185,
-          "mean_valid_component_gain": 0.989,
-          "p99_latency_gain": 1.1249,
-          "memory_over_default": 0.3333,
-          "error_ratio": 0.142857
+        "llm_default": {
+          "max_performance_gain": 1.0,
+          "p99_latency_gain": 1.0,
+          "anytime_performance_gain": 1.0,
+          "invalid_config_rate": 0.0667
         },
         "storagextuner": {
-          "component_performance_gain": 1.0582,
-          "mean_valid_component_gain": 0.9296,
-          "p99_latency_gain": 1.0,
-          "memory_over_default": 1.0,
-          "error_ratio": 0.0
+          "max_performance_gain": 4.0268,
+          "p99_latency_gain": 3.1341,
+          "anytime_performance_gain": 3.6604,
+          "invalid_config_rate": 0.1556
         }
+      }
+    }
+  },
+  "_per_instance": {
+    "default_config": {
+      "test00-mixgraph": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test01-mixgraph": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test02-mixgraph": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test03-mixgraph": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test04-ycsb_a": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test05-ycsb_b": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test06-ycsb_c": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test07-ycsb_e": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test08-fillrandom": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test09-mixgraph": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test10-mixgraph": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test11-mixgraph": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      }
+    },
+    "random_search": {
+      "test00-mixgraph": {
+        "max_performance_gain": 2.7923,
+        "p99_latency_gain": 1.0497,
+        "anytime_performance_gain": 2.3605,
+        "invalid_config_rate": 0.6667,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test01-mixgraph": {
+        "max_performance_gain": 2.2662,
+        "p99_latency_gain": 1.4165,
+        "anytime_performance_gain": 2.1704,
+        "invalid_config_rate": 0.5333,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test02-mixgraph": {
+        "max_performance_gain": 4.0584,
+        "p99_latency_gain": 1.7434,
+        "anytime_performance_gain": 3.2428,
+        "invalid_config_rate": 0.7333,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test03-mixgraph": {
+        "max_performance_gain": 1.9306,
+        "p99_latency_gain": 2.0129,
+        "anytime_performance_gain": 1.9306,
+        "invalid_config_rate": 0.2,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test04-ycsb_a": {
+        "max_performance_gain": 6.1228,
+        "p99_latency_gain": 9.0562,
+        "anytime_performance_gain": 4.0737,
+        "invalid_config_rate": 0.4667,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test05-ycsb_b": {
+        "max_performance_gain": 4.3197,
+        "p99_latency_gain": 2.9272,
+        "anytime_performance_gain": 3.6265,
+        "invalid_config_rate": 0.4667,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test06-ycsb_c": {
+        "max_performance_gain": 3.8147,
+        "p99_latency_gain": 16.58,
+        "anytime_performance_gain": 3.627,
+        "invalid_config_rate": 0.8,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test07-ycsb_e": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.8,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test08-fillrandom": {
+        "max_performance_gain": 2.0046,
+        "p99_latency_gain": 35.496,
+        "anytime_performance_gain": 1.8707,
+        "invalid_config_rate": 0.6,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test09-mixgraph": {
+        "max_performance_gain": 3.399,
+        "p99_latency_gain": 4.7502,
+        "anytime_performance_gain": 2.7592,
+        "invalid_config_rate": 0.6,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test10-mixgraph": {
+        "max_performance_gain": 3.1057,
+        "p99_latency_gain": 1.3148,
+        "anytime_performance_gain": 3.105,
+        "invalid_config_rate": 0.6667,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test11-mixgraph": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.8667,
+        "trials_used": 15.0,
+        "failed": 0.0
+      }
+    },
+    "llm_default": {
+      "test00-mixgraph": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test01-mixgraph": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test02-mixgraph": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test03-mixgraph": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test04-ycsb_a": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test05-ycsb_b": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test06-ycsb_c": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test07-ycsb_e": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test08-fillrandom": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test09-mixgraph": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      },
+      "test10-mixgraph": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.2,
+        "trials_used": 3.0,
+        "failed": 0.0
+      },
+      "test11-mixgraph": {
+        "max_performance_gain": 1.0,
+        "p99_latency_gain": 1.0,
+        "anytime_performance_gain": 1.0,
+        "invalid_config_rate": 0.0,
+        "trials_used": 0.0,
+        "failed": 0.0
+      }
+    },
+    "storagextuner": {
+      "test00-mixgraph": {
+        "max_performance_gain": 3.7481,
+        "p99_latency_gain": 1.8043,
+        "anytime_performance_gain": 2.9797,
+        "invalid_config_rate": 0.1333,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test01-mixgraph": {
+        "max_performance_gain": 3.7062,
+        "p99_latency_gain": 3.3872,
+        "anytime_performance_gain": 3.6732,
+        "invalid_config_rate": 0.1333,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test02-mixgraph": {
+        "max_performance_gain": 6.9874,
+        "p99_latency_gain": 2.0834,
+        "anytime_performance_gain": 5.7547,
+        "invalid_config_rate": 0.1333,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test03-mixgraph": {
+        "max_performance_gain": 3.9617,
+        "p99_latency_gain": 2.3155,
+        "anytime_performance_gain": 3.5398,
+        "invalid_config_rate": 0.0,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test04-ycsb_a": {
+        "max_performance_gain": 11.3116,
+        "p99_latency_gain": 26.541,
+        "anytime_performance_gain": 9.3955,
+        "invalid_config_rate": 0.0667,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test05-ycsb_b": {
+        "max_performance_gain": 4.2892,
+        "p99_latency_gain": 3.5308,
+        "anytime_performance_gain": 4.2594,
+        "invalid_config_rate": 0.1333,
+        "trials_used": 14.0,
+        "failed": 0.0
+      },
+      "test06-ycsb_c": {
+        "max_performance_gain": 6.2517,
+        "p99_latency_gain": 2.1727,
+        "anytime_performance_gain": 5.4925,
+        "invalid_config_rate": 0.0667,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test07-ycsb_e": {
+        "max_performance_gain": 1.4782,
+        "p99_latency_gain": 1.3414,
+        "anytime_performance_gain": 1.4463,
+        "invalid_config_rate": 0.1333,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test08-fillrandom": {
+        "max_performance_gain": 1.5185,
+        "p99_latency_gain": 36.661,
+        "anytime_performance_gain": 1.4207,
+        "invalid_config_rate": 0.0667,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test09-mixgraph": {
+        "max_performance_gain": 4.5876,
+        "p99_latency_gain": 6.6147,
+        "anytime_performance_gain": 4.5142,
+        "invalid_config_rate": 0.1333,
+        "trials_used": 13.0,
+        "failed": 0.0
+      },
+      "test10-mixgraph": {
+        "max_performance_gain": 4.1434,
+        "p99_latency_gain": 2.0326,
+        "anytime_performance_gain": 3.7243,
+        "invalid_config_rate": 0.0667,
+        "trials_used": 15.0,
+        "failed": 0.0
+      },
+      "test11-mixgraph": {
+        "max_performance_gain": 3.4349,
+        "p99_latency_gain": 2.2897,
+        "anytime_performance_gain": 2.9171,
+        "invalid_config_rate": 0.2667,
+        "trials_used": 15.0,
+        "failed": 0.0
       }
     }
   }
